@@ -44,3 +44,10 @@ node tools/build-manifest.mjs            # 기본 ./charts
 3. 배포할 때마다 `.osz`가 `charts/<곡ID>/`로 풀리고 manifest가 만들어져요. 풀린 파일만 올라가고 `.osz` 원본은 배포물에서 빠져요.
 - 로컬에서는 `rm`을 빼고 `node tools/build-manifest.mjs charts --osz incoming`만 실행하면 돼요.
 - 제한: 파일 1개당 25MiB 초과 시 Cloudflare Pages 업로드가 실패해요(스크립트가 경고). GitHub도 파일당 100MB 제한이 있어요.
+
+## Cloudflare Pages 설정 요약
+- 저장소 연결(Connect to Git), Framework preset 없음, Output directory `/`
+- Build command: `node tools/build-manifest.mjs charts --osz incoming && rm -rf incoming`
+- 앱은 `charts/`(이 사이트에 함께 배포된 곡)와 `window.CHART_BASE`(원격 주소, 선택, 문자열/배열)의 곡을 합쳐서 보여줘요. 한쪽이 실패해도 다른 쪽은 계속 동작해요.
+- 배포 전 점검: `python3 tests/smoke.py` (화면 크기별 표시·정렬·플레이·결과·JS 오류)
+- `_headers`: 코드(js/css/html)는 항상 최신 확인, `charts/`는 1일 캐시, manifest는 5분 캐시.

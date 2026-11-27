@@ -1,0 +1,13 @@
+# Cloudflare Pages 응답 헤더
+/*
+  X-Content-Type-Options: nosniff
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+/js/*
+  Cache-Control: public, max-age=0, must-revalidate
+/css/*
+  Cache-Control: public, max-age=0, must-revalidate
+/charts/*
+  Cache-Control: public, max-age=86400
+/charts/manifest.json
+  Cache-Control: public, max-age=300

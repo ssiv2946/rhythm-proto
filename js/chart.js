@@ -227,17 +227,26 @@ let builtinCharts = [];
 let userCharts = [];
 
 /* ---- 기본 내장 채보 (charts/manifest.json 지연 로딩) ---- */
+/* 채보 출처는 여러 곳: window.CHART_BASE(문자열 또는 배열, 기존 원격 주소 → pid 'b-')
+   + 이 사이트의 charts/ (직접 만든 오리지널, Pages에 함께 배포 → pid 'o-').
+   한 출처가 실패해도 나머지는 계속 불러와요. */
 async function loadBuiltinCharts() {
+  const remote = [].concat(window.CHART_BASE || []).filter(Boolean).map(r => ({ root: r.replace(/\/?$/, '/'), pre: 'b-' }));
+  const roots = [...remote, { root: 'charts/', pre: 'o-' }];
+  const lists = await Promise.all(roots.map(r => loadChartSource(r.root, r.pre)));
+  builtinCharts = lists.flat();
+}
+async function loadChartSource(root, pre) {
   try {
-    const root = (window.CHART_BASE || 'charts/').replace(/\/?$/, '/');
     const res = await fetch(root + 'manifest.json');
-    if (!res.ok) return;
+    if (!res.ok) return [];
     const sets = await res.json();
+    if (!Array.isArray(sets)) return [];
     const bufCache = new Map();
     const out = [];
     for (const s of sets) {
       const base = root + s.id + '/';
-      const pid = 'b-' + s.id;
+      const pid = pre + s.id;
       for (const c of s.charts || []) {
         const audioUrl = base + encodeURIComponent(c.audio);
         const osuUrl = base + encodeURIComponent(c.osu);
@@ -282,8 +291,8 @@ async function loadBuiltinCharts() {
         out.push(item);
       }
     }
-    builtinCharts = out;
-  } catch (e) { /* 로컬 file:// 실행 등에서는 조용히 건너뜀 */ }
+    return out;
+  } catch (e) { return []; /* 로컬 file:// 실행 등에서는 조용히 건너뜀 */ }
 }
 
 /* manifest에 난이도(level/lvTxt)가 없는 내장 채보는 .osu를 읽어 ★ 표기나 추정 별점으로 채움 */

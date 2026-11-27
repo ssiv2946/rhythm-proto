@@ -1,5 +1,6 @@
-# 기본 내장 채보/음원 파일은 Cloudflare R2에 별도 호스팅 (GitHub 업로드 제외)
+# charts/ 는 배포 때 tools/build-manifest.mjs가 incoming/*.osz 에서 만들어요 (커밋하지 않음)
 charts/
 *.osz
+!incoming/*.osz
 .DS_Store
 Thumbs.db
