@@ -31,7 +31,7 @@ function calcLayout(W, H, K) {
   const laneW = Math.min(W * 0.96 / K, 150, H * 0.22), pw = laneW * K;
   let left = (W - pw) / 2;
   if (S.panelAlign === 'left') left = W * 0.02; else if (S.panelAlign === 'right') left = W - pw - W * 0.02;
-  return { laneW, pw, left, judgeY: Math.round(H * (S.judgeLine === 'old' ? 0.9 : 0.78)), u: Math.min(W, H) / 100, s: H / 1080 };
+  return { laneW, pw, left, judgeY: Math.round(H * (S.judgeLine === 'old' ? 0.96 : 0.88)), u: Math.min(W, H) / 100, s: H / 1080 };
 }
 
 /* ---------- 노트 배치 옵션 (랜덤) ---------- */
@@ -322,15 +322,6 @@ function drawPlayfield(c, W, H, g, t, opt) {
   }
   // 판정선
   c.save(); if (!low) { c.shadowColor = TH.ac; c.shadowBlur = 14; } c.fillStyle = TH.ac; c.fillRect(left, judgeY - 2, pw, 4); c.restore();
-  // 패드
-  const padH = Math.max(10, H - judgeY - (S.judgeLine === 'old' ? 6 : 18));
-  for (let L = 0; L < K; L++) {
-    const x0 = left + L * laneW, down = g.down[L].size > 0, blue = laneColor(K, L) === 'blue';
-    c.fillStyle = down ? (blue ? 'rgba(70,217,255,0.55)' : 'rgba(190,200,255,0.5)') : 'rgba(255,255,255,0.07)';
-    rr(c, x0 + 4, judgeY + 10, laneW - 8, padH - 4, 14); c.fill();
-    c.strokeStyle = down ? '#fff' : 'rgba(255,255,255,0.18)'; c.lineWidth = 2; c.stroke();
-    if (g.keymap) { c.fillStyle = 'rgba(255,255,255,0.4)'; c.font = '700 ' + Math.round(clamp(laneW * 0.28, 12, 26)) + 'px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(KEYLABEL(g.keymap[L]), x0 + laneW / 2, judgeY + 10 + (padH - 4) / 2); }
-  }
   if (!opt.preview) drawHUD(c, W, H, g, t, L0, now);
   drawIndicators(c, W, H, g, L0, now);
   if (!opt.preview) {
