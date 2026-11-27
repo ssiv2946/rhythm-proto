@@ -7,4 +7,4 @@ window.FIREBASE_CONFIG = {
 };
 
 /* 기본 내장 채보 경로: 로컬은 'charts/', Cloudflare R2 배포 시 'https://<R2퍼블릭도메인>/charts/' 로 변경 */
-window.CHART_BASE = "charts/";
+window.CHART_BASE = "https://rhythm-proto-charts.yeonwo090406.workers.dev/";
