@@ -6,7 +6,7 @@ const DEFAULTS = {
   // 게임플레이 / SOUND
   bgmVol: 100, hitSound: true, hitVol: 50,
   // PLAY
-  speed: 6, random: 'none', fader: 'none', faderLen: 50, faderFeather: 30, quickRestart: true,
+  speed: 4.5, random: 'none', fader: 'none', faderLen: 50, faderFeather: 30, quickRestart: true,
   // JUDGEMENT
   judgeLine: 'new', elMode: 'both', elThresh: 22, tracker: 'in-acc', judgeFps: 240,
   // SYNC / INPUT DELAY
@@ -19,7 +19,7 @@ const DEFAULTS = {
   keyPresets: {}, keyPreset: {},
   fn: { slower: 'F1', faster: 'F2', bgDark: 'F3', bgBright: 'F4', half: 'F9', double: 'F10', restart: 'F5' },
   // 기타
-  pins: [], slot: 1, slots: {}
+  pins: [], slot: 1, slots: {}, spdV: 2
 };
 /* 프리셋 슬롯(1~10)에 함께 저장되는 항목 */
 const GP_KEYS = ['bgmVol','hitSound','hitVol','speed','random','fader','faderLen','faderFeather','quickRestart','judgeLine','elMode','elThresh','tracker','judgeFps',
@@ -32,6 +32,12 @@ function loadSettings() {
     const raw = JSON.parse(localStorage.getItem('rp2-settings') || '{}');
     for (const k in s) if (k in raw && typeof raw[k] === typeof s[k]) s[k] = raw[k];
     s.fn = Object.assign({}, DEFAULTS.fn, s.fn);
+    if (raw.spdV !== 2) { // 구버전 속도값 → DJMAX식 배속으로 변환 (체감 유지)
+      const cv = v => Math.min(10, Math.max(1, Math.round(2078 / (2600 - (v - 1) * 220) * 10) / 10));
+      if (typeof raw.speed === 'number') s.speed = cv(raw.speed);
+      for (const k in s.slots) if (s.slots[k] && typeof s.slots[k].speed === 'number') s.slots[k].speed = cv(s.slots[k].speed);
+      s.spdV = 2;
+    }
   } catch (e) {}
   return s;
 }
@@ -53,7 +59,8 @@ function resetSlot(n) {
 }
 function copyToSlot(n) { S.slots[n] = pickFrom(S); saveS(); }
 
-const approachMs = () => 2600 - (S.speed - 1) * 220;
+/* DJMAX식 배속: 화면 위 → 판정선 도달 시간(ms) = 2078 / 배속 (영상 실측: 5.0배속 ≈ 416ms) */
+const approachMs = () => 2078 / Math.max(0.5, S.speed);
 
 /* 레인 색: 'white' | 'blue' */
 function laneColor(K, L) {

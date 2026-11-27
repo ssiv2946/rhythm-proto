@@ -99,7 +99,7 @@ function ctrlJTable() {
 /* ---------- 행 정의 ---------- */
 const ROWS = [
   // PLAY / PLAY OPTION
-  { id: 'speed', main: 'play', sub: 'option', t: '노트 속도', d: '노트가 내려오는 속도를 조절합니다.\n←→ 세부 조절 · Shift+←→ 10배 조절', type: 'slider', key: 'speed', min: 1, max: 10, step: 0.1, fmt: v => v.toFixed(1) },
+  { id: 'speed', main: 'play', sub: 'option', t: '노트 속도', d: '노트가 내려오는 속도(배속)를 조절합니다. DJMAX와 같은 배속 기준입니다.\n←→ 0.1씩 · Shift+←→ 1.0씩 · 게임 중 1/2 키로 0.1씩', type: 'slider', key: 'speed', min: 1, max: 10, step: 0.1, fmt: v => v.toFixed(1) },
   { id: 'random', main: 'play', sub: 'option', t: '랜덤', d: '레인 배치를 섞습니다. (일부는 준비 중)', type: 'grid', key: 'random',
     opts: [['none', 'NONE', '사용 안 함'], ['random', 'RAN', 'RANDOM'], ['mirror', 'MR', 'MIRROR'], ['srandom', 'S-RAN', 'SUPER-RANDOM'], ['_a', 'F-RAN', 'FLIP-RANDOM', 0], ['_b', 'AR-RAN', 'ANTI-ROLL', 0], ['_c', 'MF-RAN', 'MIRROR-FLIP', 0], ['_d', 'P-RAN', 'P-RANDOM', 0]] },
   { id: 'fader', main: 'play', sub: 'option', t: '페이더', d: '노트가 보이는 구간을 가립니다.\n↑↓ 조절 항목 · ←→ 세부 조절', type: 'fader' },

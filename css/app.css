@@ -182,3 +182,26 @@ input.vert::-webkit-slider-thumb{margin-left:-6px}
 .rg2{font-size:26px;font-weight:900;text-align:center}.rt b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rt span,.rn span,.rp small{font-size:11px;opacity:.65}
 .rn{text-align:right}.rn b{font-size:17px;font-variant-numeric:tabular-nums}.rn span{display:block}.rp{text-align:right}.rp span{display:block;font-size:12px;font-weight:700}
 @media (max-width:860px){.rstats{grid-template-columns:repeat(3,1fr)}.rrow{grid-template-columns:36px 1fr auto}.rp{display:none}}
+
+/* ===== DJMAX식 일시정지 ===== */
+#ovPause{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:linear-gradient(90deg,rgba(2,6,14,.92),rgba(2,6,14,.7) 55%,rgba(2,6,14,.5));backdrop-filter:blur(3px)}
+#ovPause.hidden{display:none}
+.pz-wrap{width:min(420px,92vw);max-height:100%;overflow:auto;padding:18px 6px;display:flex;flex-direction:column;gap:14px}
+.pz-title{font:900 clamp(28px,6vw,44px)/1 system-ui;letter-spacing:.3em;color:#fff;text-shadow:0 0 18px #19d3ff;padding-left:4px}
+.pz-title::after{content:"";display:block;height:3px;margin-top:10px;background:linear-gradient(90deg,#19d3ff,transparent);width:70%}
+.pz-menu{display:flex;flex-direction:column;gap:6px}
+.pz-it,.pz-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 16px;border-radius:2px;border:1px solid rgba(25,211,255,.25);background:linear-gradient(90deg,rgba(25,211,255,.08),rgba(255,255,255,.03));color:#cfeaf5;font:800 clamp(15px,3.6vw,19px) system-ui;letter-spacing:.14em;text-align:left;transform:skewX(-8deg);transition:.12s}
+.pz-it>*,.pz-row>*{transform:skewX(8deg)}
+.pz-it i{font-style:normal;width:22px;color:#19d3ff}
+.pz-it.on,.pz-row.on{border-color:#19d3ff;background:linear-gradient(90deg,rgba(25,211,255,.4),rgba(25,211,255,.1));color:#fff;box-shadow:0 0 16px rgba(25,211,255,.35)}
+.pz-set{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.pz-row{justify-content:space-between;min-height:44px;font-size:clamp(12px,3vw,14px)}
+.pz-row label{opacity:.85}
+.pz-ctl{display:flex;align-items:center;gap:8px}
+.pz-ctl button{min-width:34px;height:34px;border-radius:3px;background:rgba(255,255,255,.1);color:#fff;font:800 14px system-ui;letter-spacing:.05em}
+.pz-ctl b{min-width:54px;text-align:center;font:900 22px system-ui;color:#fff;font-variant-numeric:tabular-nums}
+.pz-tg.off{background:rgba(255,255,255,.04);color:#889}
+.pz-seg{display:flex;gap:2px}.pz-seg i{width:7px;height:16px;background:rgba(255,255,255,.15);border-radius:1px}.pz-seg i.f{background:#19d3ff}
+.pz-tip{font:600 11px system-ui;opacity:.55;letter-spacing:.04em;padding-left:4px}
+@media (max-height:420px){.pz-wrap{gap:8px}.pz-it{min-height:38px}.pz-row{min-height:36px}.pz-title{font-size:24px}.pz-tip{display:none}}
+@media (pointer:coarse){.pz-tip{display:none}}

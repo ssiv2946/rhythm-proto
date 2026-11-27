@@ -147,7 +147,11 @@ function changeSpeed(v) { S.speed = clamp(r1(v), 1, 10); saveS(); if (G) G.speed
 window.addEventListener('keydown', e => {
   if (!G) return;
   const code = e.code, f = S.fn;
+  if (G.paused && isShown('#ovPause')) { pzKey(e); return; }
   if (code === 'Escape') { if (!G.paused && !G.ended) pauseGame(); return; }
+  if (code === 'Digit1' || code === 'Numpad1' || code === 'Digit2' || code === 'Numpad2') {
+    if (!(G.keymap && G.keymap.includes(code))) { e.preventDefault(); changeSpeed(S.speed + (code.endsWith('1') ? -0.1 : 0.1)); return; }
+  }
   if (code === f.slower) { e.preventDefault(); changeSpeed(S.speed - 0.5); return; }
   if (code === f.faster) { e.preventDefault(); changeSpeed(S.speed + 0.5); return; }
   if (code === f.half) { e.preventDefault(); changeSpeed(S.speed / 2); return; }
@@ -186,16 +190,49 @@ function loop(ts) {
 }
 
 /* ---------- 일시정지 ---------- */
+let pzI = 0;
+const pzItems = () => $$('#ovPause .pz-it, #ovPause .pz-row');
 function refreshPauseSpeed() { const e = $('#pSpV'); if (e) e.textContent = S.speed.toFixed(1); }
+function refreshPause() {
+  refreshPauseSpeed();
+  const k = $('#pKey'); if (k) { k.textContent = S.hitSound ? 'ON' : 'OFF'; k.classList.toggle('off', !S.hitSound); }
+  const bg = $('#pBg'); if (bg) { bg.textContent = S.bgBright > 0 ? 'ON' : 'OFF'; bg.classList.toggle('off', S.bgBright <= 0); }
+  const seg = $('#pBgSeg'); if (seg) { if (!seg.children.length) for (let i = 0; i < 10; i++) seg.appendChild(document.createElement('i')); [...seg.children].forEach((e, i) => e.classList.toggle('f', i < Math.round(S.bgBright / 10))); }
+  pzItems().forEach((e, i) => e.classList.toggle('on', i === pzI));
+}
+function pzAdjust(a, d) {
+  if (a === 'speed') changeSpeed(S.speed + d * 0.5);
+  else if (a === 'key') { S.hitSound = !S.hitSound; saveS(); try { applyVolumes(); } catch (e) {} }
+  else if (a === 'bg') { S.bgBright = clamp(S.bgBright + d * 10, 0, 100); saveS(); }
+  refreshPause();
+}
+function pzAct(el) {
+  const a = el.dataset.a;
+  if (a === 'resume') resumeGame(); else if (a === 'retry') restartGame(); else if (a === 'exit') exitGame();
+  else if (a === 'key') pzAdjust('key', 0);
+  else if (a === 'bg') { S.bgBright = S.bgBright > 0 ? 0 : 100; saveS(); refreshPause(); }
+}
+function pzKey(e) {
+  const c = e.code, its = pzItems(), n = its.length;
+  if (c === 'Escape') { e.preventDefault(); resumeGame(); return; }
+  if (c === 'ArrowDown') { e.preventDefault(); pzI = (pzI + 1) % n; refreshPause(); }
+  else if (c === 'ArrowUp') { e.preventDefault(); pzI = (pzI - 1 + n) % n; refreshPause(); }
+  else if (c === 'ArrowLeft' || c === 'ArrowRight') { e.preventDefault(); const a = its[pzI].dataset.a, d = c === 'ArrowRight' ? 1 : -1; if (a === 'speed' || a === 'bg') pzAdjust(a, d); else if (a === 'key') pzAdjust('key', 0); }
+  else if (c === 'Enter' || c === 'NumpadEnter') { e.preventDefault(); pzAct(its[pzI]); }
+  else if (c === 'Digit1' || c === 'Numpad1') { e.preventDefault(); changeSpeed(S.speed - 0.1); }
+  else if (c === 'Digit2' || c === 'Numpad2') { e.preventDefault(); changeSpeed(S.speed + 0.1); }
+  else if (c === S.fn.slower) { e.preventDefault(); changeSpeed(S.speed - 0.5); }
+  else if (c === S.fn.faster) { e.preventDefault(); changeSpeed(S.speed + 0.5); }
+}
 function pauseGame() {
   const g = G; if (!g || g.paused || g.ended) return;
   g.pauseT = nowT(); g.paused = true;
   g.down.forEach((s, L) => { if (g.holding[L]) { g.holding[L].state = 'broken'; g.holding[L] = null; judgeApply({ pct: 0, brk: true }, true, 0); } s.clear(); });
   try { AC.suspend(); } catch (e) {}
-  refreshPauseSpeed(); show('#ovPause');
+  pzI = 0; refreshPause(); show('#ovPause');
 }
 function resumeGame() {
-  const g = G; if (!g || !g.paused) return;
+  const g = G; if (!g || !g.paused || !isShown('#ovPause')) return;
   show('#ovPause', false); g.count = 3;
   const tick = () => {
     if (G !== g) return; g.count--;
@@ -206,7 +243,12 @@ function resumeGame() {
 }
 $('#pauseBtn').addEventListener('click', pauseGame);
 $('#pResume').onclick = resumeGame; $('#pRetry').onclick = restartGame; $('#pExit').onclick = exitGame;
-$('#pSpM').onclick = () => changeSpeed(S.speed - 0.5); $('#pSpP').onclick = () => changeSpeed(S.speed + 0.5);
+$$('#ovPause .pz-it').forEach(el => { el.onclick = () => pzAct(el); });
+$$('#ovPause .pz-row').forEach(el => { el.onmouseenter = () => { pzI = pzItems().indexOf(el); refreshPause(); }; });
+$$('#ovPause .pz-it').forEach(el => { el.onmouseenter = () => { pzI = pzItems().indexOf(el); refreshPause(); }; });
+$('#pSpM').onclick = () => changeSpeed(S.speed - 0.1); $('#pSpP').onclick = () => changeSpeed(S.speed + 0.1);
+$('#pKey').onclick = () => pzAdjust('key', 0);
+$('#pBg').onclick = () => pzAct($('#pBg').closest('.pz-row'));
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
 
 /* =========================================================

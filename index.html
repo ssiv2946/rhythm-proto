@@ -21,11 +21,23 @@
 <div id="opt" class="screen hidden"></div>
 <div id="gp" class="screen hidden"></div>
 
-<div id="ovPause" class="overlay hidden"><div class="box">
-  <h2>일시정지</h2>
-  <div class="spd"><span>노트 속도</span><button id="pSpM">−</button><b id="pSpV">6.0</b><button id="pSpP">+</button></div>
-  <div class="row"><button class="btn pri" id="pResume">계속하기</button><button class="btn" id="pRetry">다시하기</button><button class="btn" id="pExit">나가기</button></div>
-</div></div>
+<div id="ovPause" class="hidden">
+  <div class="pz-wrap">
+    <div class="pz-title">PAUSE</div>
+    <div class="pz-menu" id="pzMenu">
+      <button class="pz-it" data-a="resume"><i>▶</i><span>CONTINUE</span></button>
+      <button class="pz-it" data-a="retry"><i>↻</i><span>RESTART</span></button>
+      <button class="pz-it" data-a="exit"><i>☰</i><span>MUSIC SELECT</span></button>
+    </div>
+    <div class="pz-set">
+      <div class="pz-row pz-spd" data-a="speed"><label>SPEED</label><div class="pz-ctl"><button id="pSpM" aria-label="속도 내리기">◀</button><b id="pSpV">4.5</b><button id="pSpP" aria-label="속도 올리기">▶</button></div></div>
+      <div class="pz-row" data-a="key"><label>KEY SOUND</label><div class="pz-ctl"><button class="pz-tg" id="pKey">ON</button></div></div>
+      <div class="pz-row" data-a="bg"><label>BACKGROUND</label><div class="pz-ctl"><div class="pz-seg" id="pBgSeg"></div><button class="pz-tg" id="pBg">ON</button></div></div>
+    </div>
+    <div class="pz-tip">↑↓ 선택 · Enter 확인 · ←→ 값 조절 · 1/2 속도 0.1 · ESC 계속하기</div>
+  </div>
+  <button id="pResume" hidden></button><button id="pRetry" hidden></button><button id="pExit" hidden></button>
+</div>
 
 <div id="ovLoad" class="overlay hidden"><div class="box">불러오는 중…</div></div>
 
