@@ -20,3 +20,16 @@
 ## 4. 로그인 허용 도메인 추가 (중요)
 Firebase **Authentication → 설정 → 승인된 도메인**에 `<아이디>.github.io` 를 추가해요.
 이걸 안 하면 로그인 창에서 오류가 나요.
+
+## 내장 채보 추가 (manifest 자동 생성)
+
+`charts/<곡ID>/` 폴더에 `.osu`(osu!mania), 오디오, 배경 그림을 넣고 아래를 실행하면 `charts/manifest.json`이 갱신돼요.
+
+```
+node tools/build-manifest.mjs            # 기본 ./charts
+```
+
+- 제목·아티스트·키 수·BPM·미리듣기 위치·노트 수·배경·오디오 파일은 `.osu`에서 읽어요.
+- 난이도를 직접 정하려면 곡 폴더에 `meta.json`을 두세요: `{ "title": "...", "artist": "...", "levels": { "4K Hard": "★7.5", "Easy": 3 } }`
+  (키는 `.osu`의 난이도 이름). 생략하면 앱이 ★ 표기나 추정 별점으로 채워요.
+- 다시 실행해도 기존 manifest의 난이도 값은 유지돼요.
