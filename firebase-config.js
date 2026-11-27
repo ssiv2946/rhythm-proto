@@ -1,8 +1,7 @@
-/* Firebase 웹 앱 설정값을 여기에 붙여 넣으세요. (비밀번호가 아니라 공개돼도 괜찮은 값이에요)
-   비워 두면 로그인 기능이 꺼지고 기록은 이 기기에만 저장돼요. */
+/* Firebase 웹 앱 설정값 (공개돼도 괜찮은 값이에요. 접근 제어는 Firestore 규칙이 해요) */
 window.FIREBASE_CONFIG = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  appId: ""
+  apiKey: "AIzaSyDzGpu7k59ynGU5sK0xjFTzksogoGatzFw",
+  authDomain: "rhythm-proto.firebaseapp.com",
+  projectId: "rhythm-proto",
+  appId: "1:441316337628:web:f70d8b8ee87754bc0c5119"
 };
