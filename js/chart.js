@@ -256,6 +256,7 @@ async function loadBuiltinCharts() {
           lvTxt: c.lvTxt || ('Lv.' + (c.level || 1)),
           lvSort: c.lvSort !== undefined ? c.lvSort : (c.level || 1),
           noteCount: c.noteCount || 0,
+          needLv: !(c.level || c.lvTxt),
           notes: null,
           img: bgUrl ? () => Promise.resolve(bgUrl) : null,
           load: () => {
@@ -283,6 +284,20 @@ async function loadBuiltinCharts() {
     }
     builtinCharts = out;
   } catch (e) { /* 로컬 file:// 실행 등에서는 조용히 건너뜀 */ }
+}
+
+/* manifest에 난이도(level/lvTxt)가 없는 내장 채보는 .osu를 읽어 ★ 표기나 추정 별점으로 채움 */
+async function fillBuiltinLevels() {
+  const todo = builtinCharts.filter(c => c.needLv); if (!todo.length) return;
+  let i = 0;
+  const worker = async () => {
+    while (i < todo.length) {
+      const c = todo[i++];
+      try { await c.loadNotes(); Object.assign(c, fileLevel(c), { noteCount: c.notes.length }); c.level = Math.max(1, Math.round(c.lvSort)); c.needLv = false; } catch (e) { /* 건너뜀 */ }
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  if (typeof refreshGroups === 'function') { refreshGroups(); if (typeof isShown === 'function' && isShown('#select')) renderSelect(); }
 }
 
 /* ---- 곡(그룹) 목록 ---- */

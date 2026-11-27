@@ -5,6 +5,7 @@ showSelect();
 Promise.all([loadBuiltinCharts(), loadUserCharts()]).then(() => {
   if (isShown('#select')) { refreshGroups(); renderSelect(); }
   cloudInit();
+  fillBuiltinLevels();
 });
 
 $('#file').addEventListener('change', e => { importFiles(e.target.files); e.target.value = ''; });
