@@ -63,10 +63,38 @@ function parseOsu(text) {
 
 /* 파일에 적힌 난이도: 난이도 이름에 레벨(Lv.12 / ★12 등)이 있으면 그 값, 없으면 파일의 OD 값 */
 function fileLevel(c) {
-  const m = /(?:lv\.?|level|★|☆)\s*(\d+(?:\.\d+)?)/i.exec(c.version || '');
-  if (m) return { lvTxt: 'Lv.' + m[1], lvSort: parseFloat(m[1]) };
-  if (isFinite(c.od)) return { lvTxt: 'OD ' + (+c.od.toFixed(1)), lvSort: c.od };
-  return {};
+  const m = /[★☆]\s*(\d+(?:\.\d+)?)/.exec(c.version || '');
+  if (m) return { lvTxt: '★' + m[1], lvSort: parseFloat(m[1]) };
+  const sr = starRating(c.notes, c.keys);
+  return { lvTxt: '★' + sr.toFixed(2), lvSort: sr };
+}
+/* osu!mania식 별점(추정): 열별/전체 스트레인을 400ms 구간 최고값으로 모아 가중합.
+   공식 별점과 약간 다를 수 있어요. */
+function starRating(notes, keys) {
+  if (!notes.length) return 0;
+  const DEC_I = 0.125, DEC_O = 0.30, STEP = 400;
+  const ind = new Array(keys).fill(0), hold = new Array(keys).fill(-1e9);
+  let ov = 0, prevT = notes[0].t, cur = 0, secEnd = notes[0].t + STEP; const peaks = [];
+  let peak = 0;
+  const dec = (v, dt, b) => v * Math.pow(b, dt / 1000);
+  for (const n of notes) {
+    const end = n.end || n.t, col = Math.min(keys - 1, n.lane), dt = Math.max(0, n.t - prevT);
+    while (n.t >= secEnd) { peaks.push(Math.max(peak, dec(ind[col] , secEnd - prevT, DEC_I) + dec(ov, secEnd - prevT, DEC_O))); peak = 0; secEnd += STEP; }
+    let hf = 1, ha = 0;
+    for (let i = 0; i < keys; i++) {
+      if (hold[i] > n.t + 1 && end > hold[i] + 1) ha = 1;
+      if (hold[i] > end + 1) hf = 1.25;
+      ind[i] = dec(ind[i], dt, DEC_I);
+    }
+    hold[col] = end;
+    ind[col] += 2 * hf;
+    ov = dec(ov, dt, DEC_O) + (1 + ha) * hf;
+    cur = ind[col] + ov; if (cur > peak) peak = cur; prevT = n.t;
+  }
+  peaks.push(peak);
+  peaks.sort((a, b) => b - a);
+  let d = 0, w = 1; for (const p of peaks) { d += p * w; w *= 0.9; }
+  return d * 0.018;
 }
 function computeLevel(notes) {
   if (notes.length < 2) return 1;
@@ -190,7 +218,7 @@ function genChart(keys, diff, seed) {
   return notes;
 }
 const mkDemo = (id, version, keys, diff, seed) => { const notes = genChart(keys, diff, seed);
-  return { id, title: 'Neon Pulse (데모)', artist: '자동 합성 · 오리지널', version, keys, notes, bpm: DEMO.bpm, level: computeLevel(notes), pid: null, load: async () => getDemo() }; };
+  return { id, title: 'Neon Pulse (데모)', artist: '자동 합성 · 오리지널', version, keys, notes, bpm: DEMO.bpm, level: computeLevel(notes), lvTxt: '★' + starRating(notes, keys).toFixed(2), lvSort: starRating(notes, keys), pid: null, load: async () => getDemo() }; };
 const demoCharts = [mkDemo('demo-4e', 'EASY', 4, 0, 101), mkDemo('demo-4n', 'NORMAL', 4, 1, 202), mkDemo('demo-6n', 'NORMAL', 6, 1, 303)];
 let userCharts = [];
 
