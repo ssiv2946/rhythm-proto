@@ -273,8 +273,8 @@ function drawPlayfield(c, W, H, g, t, opt) {
     c.fillStyle = 'rgba(2,4,14,' + (0.58 + 0.2 * (1 - br)) + ')'; c.fillRect(0, 0, W, H);
   }
   if (br > 0) {
-    if (!low) { const rg = c.createRadialGradient(W / 2, H * 0.35, 10, W / 2, H * 0.35, Math.max(W, H) * 0.6); rg.addColorStop(0, 'rgba(120,90,255,' + 0.3 * br + ')'); rg.addColorStop(1, 'rgba(120,90,255,0)'); c.fillStyle = rg; }
-    else c.fillStyle = 'rgba(100,80,220,' + 0.1 * br + ')';
+    if (!low) { const rg = c.createRadialGradient(W / 2, H * 0.35, 10, W / 2, H * 0.35, Math.max(W, H) * 0.6); rg.addColorStop(0, 'rgba(' + TH.rgb + ',' + 0.3 * br + ')'); rg.addColorStop(1, 'rgba(' + TH.rgb + ',0)'); c.fillStyle = rg; }
+    else c.fillStyle = 'rgba(' + TH.rgb + ',' + 0.1 * br + ')';
     c.fillRect(0, 0, W, H);
   }
   // 레인 (패널 투명도)
@@ -290,7 +290,7 @@ function drawPlayfield(c, W, H, g, t, opt) {
   }
   c.strokeStyle = 'rgba(255,255,255,0.13)'; c.lineWidth = 1; c.beginPath();
   for (let L = 0; L <= K; L++) { const x = Math.round(left + L * laneW) + 0.5; c.moveTo(x, 0); c.lineTo(x, H); } c.stroke();
-  c.strokeStyle = 'rgba(140,155,255,0.65)'; c.lineWidth = 2; c.beginPath(); c.moveTo(left, 0); c.lineTo(left, H); c.moveTo(left + pw, 0); c.lineTo(left + pw, H); c.stroke();
+  c.strokeStyle = TH.acL; c.globalAlpha = po * 0.6; c.lineWidth = 2; c.beginPath(); c.moveTo(left, 0); c.lineTo(left, H); c.moveTo(left + pw, 0); c.lineTo(left + pw, H); c.stroke();
   c.restore();
   // 노트 (+페이더)
   const nh = clamp(laneW * 0.2, 12, 26), yOf = nt => judgeY - (nt - t) / ap * judgeY;
@@ -321,7 +321,7 @@ function drawPlayfield(c, W, H, g, t, opt) {
     }
   }
   // 판정선
-  c.save(); if (!low) { c.shadowColor = '#ff5fa2'; c.shadowBlur = 14; } c.fillStyle = '#ff5fa2'; c.fillRect(left, judgeY - 2, pw, 4); c.restore();
+  c.save(); if (!low) { c.shadowColor = TH.ac; c.shadowBlur = 14; } c.fillStyle = TH.ac; c.fillRect(left, judgeY - 2, pw, 4); c.restore();
   // 패드
   const padH = Math.max(10, H - judgeY - (S.judgeLine === 'old' ? 6 : 18));
   for (let L = 0; L < K; L++) {
@@ -343,7 +343,7 @@ function drawPlayfield(c, W, H, g, t, opt) {
 
 function drawHUD(c, W, H, g, t, L0, now) {
   const { u } = L0, dur = g.buf.duration * 1000, prog = clamp(t / dur, 0, 1);
-  c.fillStyle = 'rgba(255,255,255,0.1)'; c.fillRect(0, 0, W, 4); c.fillStyle = '#ff5fa2'; c.fillRect(0, 0, W * prog, 4);
+  c.fillStyle = 'rgba(255,255,255,0.1)'; c.fillRect(0, 0, W, 4); c.fillStyle = TH.ac; c.fillRect(0, 0, W * prog, 4);
   const score = g.total ? g.sumPct / g.total * 10000 : 0;
   c.textBaseline = 'top'; c.textAlign = 'right'; c.fillStyle = '#fff'; c.font = '800 ' + Math.round(clamp(u * 4.2, 20, 40)) + 'px system-ui';
   c.fillText(pad7(score), W - 14, 14);

@@ -23,10 +23,15 @@ function applyImages() {
   SEL.groups.forEach(s => {
     const ids = $$('[data-jg]', root).filter(e => e.dataset.jg === s.gid);
     if (!ids.length && s !== cur) return;
-    groupImg(s).then(u => {
+    groupImg(s).then(async u => {
       if (!u) return;
       $$('[data-jg]', $('#select')).filter(e => e.dataset.jg === s.gid).forEach(e => paintImg(e, u));
       if (curGroup() === s) $('#select').style.setProperty('--bgimg', 'url("' + u + '")'), $('#select').classList.add('hasbg');
+      if (!THEME.has(s.gid)) {
+        const t = await extractTheme(u); if (t) THEME.set(s.gid, t);
+        $$('.song[data-gid]', $('#select')).filter(e => e.dataset.gid === s.gid).forEach(e => e.style.setProperty('--sh', Math.round(themeOf(s).h)));
+        if (curGroup() === s) setTheme(themeOf(s));
+      }
     });
   });
   if (cur && IMG.get(cur.gid) === null) { root.classList.remove('hasbg'); }
@@ -62,7 +67,7 @@ function renderSelect() {
   const root = $('#select'), keep = $('.song-list', root) ? $('.song-list', root).scrollTop : 0;
   root.innerHTML = '';
   const g = curGroup(), ch = curChart();
-  root.style.setProperty('--h', g ? g.hue : 330);
+  setTheme(themeOf(g));
 
   /* 상단 바 */
   const top = h('header', { class: 'sel-top' },
@@ -81,7 +86,7 @@ function renderSelect() {
     const on = i === SEL.gi, isUser = !!s.pid;
     const ks = groupKeys(s);
     const best = s.charts.reduce((m, c) => Math.max(m, (BEST[c.id] || {}).score || 0), 0);
-    list.append(h('div', { class: 'song' + (on ? ' on' : ''), style: { '--sh': s.hue }, onclick: () => { if (on) return startSelected(); SEL.gi = i; SEL.ci = 0; SEL.delArm = ''; renderSelect(); } },
+    list.append(h('div', { class: 'song' + (on ? ' on' : ''), 'data-gid': s.gid, style: { '--sh': Math.round(themeOf(s).h) }, onclick: () => { if (on) return startSelected(); SEL.gi = i; SEL.ci = 0; SEL.delArm = ''; renderSelect(); } },
       h('div', { class: 'jk', 'data-jg': s.gid }, h('span', null, s.title.slice(0, 1).toUpperCase())),
       h('div', { class: 'si' }, h('b', null, s.title), h('span', null, s.artist || '—'),
         h('div', { class: 'kb' }, ks.map(k => h('em', null, k + 'K')), best ? h('u', null, fmtScore(best)) : null)),
@@ -162,7 +167,7 @@ function onGPClose() { if (isShown('#select')) renderSelect(); }
 function renderResult(res, isNew, prev) {
   const ch = res.chart, root = $('#result'), col = GRADE_COL[res.grade];
   const hue = (SEL.groups[SEL.gi] && SEL.groups[SEL.gi].hue) || 330;
-  root.style.setProperty('--h', hue); root.style.setProperty('--gc', col);
+  root.style.setProperty('--gc', col);
   root.innerHTML = '';
   const maxC = Math.max(1, ...res.counts);
   const rows = h('div', { class: 'jrows' });
