@@ -115,6 +115,7 @@ const ROWS = [
   { id: 'offset', main: 'play', sub: 'sync', t: '싱크', d: '소리와 노트의 어긋남을 맞춥니다. 값이 클수록 노트가 늦게 도착해요.\n←→ 1ms · Shift+←→ 10ms', type: 'slider', key: 'offset', min: -300, max: 300, step: 1, fmt: v => (v > 0 ? '+' : '') + v + ' ms' },
   { id: 'calib', main: 'play', sub: 'sync', t: '싱크 자동 보정', d: '소리에 맞춰 12번 탭하면 싱크 값을 추천해 줍니다.', type: 'button', label: '보정 시작', fn: () => runCalib(() => { if (isShown('#gp')) renderContent(); }) },
   // VISUAL
+  { id: 'layout', main: 'visual', sub: 'screen', t: '플레이 화면 스타일', d: 'DJMAX: 좁고 높은 패널\nEZ2ON: 중간 폭 패널\nWIDE: 화면 폭에 맞춰 넓게', type: 'seg', key: 'layout', opts: [['djmax', 'DJMAX'], ['ez2on', 'EZ2ON'], ['wide', 'WIDE']] },
   { id: 'panelAlign', main: 'visual', sub: 'screen', t: '패널 정렬', d: '플레이 패널의 위치입니다.', type: 'seg', key: 'panelAlign', opts: [['center', 'CENTER'], ['left', 'LEFT'], ['right', 'RIGHT']] },
   { id: 'bgBright', main: 'visual', sub: 'screen', t: '배경 밝기 (BGA)', d: '배경 연출의 밝기입니다. 플레이 중 F3/F4로도 조절해요.', type: 'slider', key: 'bgBright', min: 0, max: 100, step: 5, fmt: v => v + '%' },
   { id: 'fullscreen', main: 'visual', sub: 'screen', t: '전체 화면', d: '브라우저 전체화면을 켜고 끕니다.', type: 'button', label: '전체화면 전환', fn: toggleFullscreen },

@@ -12,7 +12,7 @@ const DEFAULTS = {
   // SYNC / INPUT DELAY
   offset: 0, inputDelay: 0,
   // VISUAL
-  panelAlign: 'center', panelOpacity: 100, bgBright: 100,
+  panelAlign: 'center', layout: 'wide', sortBy: 'title', panelOpacity: 100, bgBright: 100,
   comboY: 700, judgeTY: 340, elY: 290, trackerY: 430, comboAnim: 'new', judgeAnim: 'new',
   laneColors: {},
   // INPUT (프리셋 슬롯과 별개)
@@ -23,7 +23,7 @@ const DEFAULTS = {
 };
 /* 프리셋 슬롯(1~10)에 함께 저장되는 항목 */
 const GP_KEYS = ['bgmVol','hitSound','hitVol','speed','random','fader','faderLen','faderFeather','quickRestart','judgeLine','elMode','elThresh','tracker','judgeFps',
-  'offset','inputDelay','panelAlign','panelOpacity','bgBright','comboY','judgeTY','elY','trackerY','comboAnim','judgeAnim','laneColors'];
+  'offset','inputDelay','panelAlign','layout','panelOpacity','bgBright','comboY','judgeTY','elY','trackerY','comboAnim','judgeAnim','laneColors'];
 
 const clone = v => JSON.parse(JSON.stringify(v));
 function loadSettings() {

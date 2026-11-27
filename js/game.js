@@ -28,7 +28,9 @@ function judgeColor(j) { return j.brk ? '#ff3b4f' : j.pct >= 100 ? '#ffe066' : j
 
 /* ---------- 레이아웃 ---------- */
 function calcLayout(W, H, K) {
-  const laneW = Math.min(W * 0.96 / K, clamp(H * 0.2, 150, 240), H * 0.3), pw = laneW * K;
+  const wide = Math.min(W * 0.96 / K, clamp(H * 0.2, 150, 240), H * 0.3);
+  const f = S.layout === 'djmax' ? 0.105 : S.layout === 'ez2on' ? 0.14 : 0;
+  const laneW = f ? Math.min(wide, clamp(H * f * (K > 6 ? 4 / K * 1.4 : 1), 44, 150)) : wide, pw = laneW * K;
   let left = (W - pw) / 2;
   if (S.panelAlign === 'left') left = W * 0.02; else if (S.panelAlign === 'right') left = W - pw - W * 0.02;
   return { laneW, pw, left, judgeY: Math.round(H * (S.judgeLine === 'old' ? 0.96 : 0.88)), u: Math.min(W, H) / 100, s: H / 1080 };

@@ -40,10 +40,20 @@ function applyImages() {
 /* ---------- 곡 목록 ---------- */
 function refreshGroups(keepGid) {
   const old = keepGid || (SEL.groups[SEL.gi] && SEL.groups[SEL.gi].gid);
-  SEL.groups = buildGroups();
+  SEL.groups = sortGroups(buildGroups());
   const i = SEL.groups.findIndex(g => g.gid === old);
   SEL.gi = i >= 0 ? i : clamp(SEL.gi, 0, Math.max(0, SEL.groups.length - 1));
 }
+const SORTS = [['title', '곡명'], ['artist', '아티스트'], ['level', '난이도'], ['recent', '최근 기록']];
+function sortGroups(arr) {
+  const key = S.sortBy || 'title', cmp = (a, b) => String(a || '').localeCompare(String(b || ''), 'ko');
+  const lv = g => Math.min(...g.charts.map(lvKey)), rec = g => Math.max(0, ...g.charts.map(c => (BEST[c.id] || {}).at || 0));
+  arr.sort((a, b) => key === 'artist' ? cmp(a.artist, b.artist) || cmp(a.title, b.title)
+    : key === 'level' ? lv(a) - lv(b) || cmp(a.title, b.title)
+    : key === 'recent' ? rec(b) - rec(a) || cmp(a.title, b.title) : cmp(a.title, b.title));
+  return arr;
+}
+function setSort(k) { S.sortBy = k; try { saveS(); } catch (e) {} refreshGroups(); renderSelect(); }
 function curGroup() { return SEL.groups[SEL.gi]; }
 function groupKeys(g) { return [...new Set(g.charts.map(c => c.keys))].sort((a, b) => a - b); }
 const lvKey = c => c.lvSort !== undefined ? c.lvSort : c.level;
@@ -81,6 +91,7 @@ function renderSelect() {
       accountBtn()));
 
   /* 곡 리스트 */
+  const sortBar = h('div', { class: 'sortbar' }, h('small', null, '정렬'), SORTS.map(([k, n]) => h('button', { class: 'sb' + (S.sortBy === k ? ' on' : ''), onclick: () => setSort(k) }, n)));
   const list = h('div', { class: 'song-list' });
   SEL.groups.forEach((s, i) => {
     const on = i === SEL.gi, isUser = !!(s.pid && !s.builtin);
@@ -117,7 +128,7 @@ function renderSelect() {
   } else det.append(h('div', { class: 'empty' }, '곡을 불러와 주세요'));
 
   const foot = h('footer', { class: 'sel-foot' }, h('span', null, '↑↓ 곡'), h('span', null, '←→ 난이도'), h('span', null, 'Tab 키 모드'), h('span', null, 'Enter 시작'), h('span', null, 'F1~F7 설정'), h('em', null, '플레이 ' + STATS.plays + '회'));
-  root.append(top, h('main', { class: 'sel-main' }, list, det), foot);
+  root.append(top, h('main', { class: 'sel-main' }, h('div', { class: 'list-wrap' }, sortBar, list), det), foot);
   const nl = $('.song-list', root); nl.scrollTop = keep;
   const on = $('.song.on', nl); if (on) on.scrollIntoView({ block: 'nearest' });
   root.classList.toggle('pv', PV.playing);
@@ -191,6 +202,7 @@ function renderResult(res, isNew, prev) {
       h('button', { class: 'btn', onclick: showSelect }, '곡 선택'),
       h('button', { class: 'btn pri', onclick: () => startSong(ch) }, '다시하기')));
   show('#result');
+  groupImg(SEL.groups[SEL.gi]).then(u => { if (!u) return; paintImg($('.jacket.sm', root), u); root.style.setProperty('--rbg', 'url("' + u + '")'); root.classList.add('hasbg'); });
   const t0 = performance.now(), dur = 1300, ringEl = $('.ring', root);
   (function step(now) {
     if (!isShown('#result')) return;
