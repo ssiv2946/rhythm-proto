@@ -73,6 +73,7 @@ async function startSong(chart) {
     counts: new Array(12).fill(0), sumPct: 0, done: 0, total: notes.length + holds, combo: 0, maxCombo: 0, comboT: 0, pop: null, hits: [],
     paused: false, ended: false, count: 0, pauseT: 0, buf, src: null, t0: 0, speedPop: -1e9,
     endTime: Math.max(...notes.map(n => n.hold ? n.end : n.t)) + 1600, keymap: activeKeys(K) };
+  if (chart.img) chart.img().then(u => { if (u && G && G.chart === chart) { const im = new Image(); im.onload = () => { if (G && G.chart === chart) G.bgImg = im; }; im.src = u; } });
   show('#select', false); show('#result', false); show('#game'); resize(); audio();
   const src = AC.createBufferSource(); src.buffer = buf; src.connect(bgmBus);
   G.t0 = AC.currentTime + 1.6; src.start(G.t0); G.src = src;
@@ -266,6 +267,11 @@ function drawPlayfield(c, W, H, g, t, opt) {
   // 배경
   const bg = c.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0b0e22'); bg.addColorStop(1, '#04050c');
   c.fillStyle = bg; c.fillRect(0, 0, W, H);
+  if (br > 0 && g.bgImg && g.bgImg.complete && g.bgImg.naturalWidth) {
+    const im = g.bgImg, sc = Math.max(W / im.naturalWidth, H / im.naturalHeight), iw = im.naturalWidth * sc, ih = im.naturalHeight * sc;
+    c.save(); c.globalAlpha = 0.5 * br; c.drawImage(im, (W - iw) / 2, (H - ih) / 2, iw, ih); c.restore();
+    c.fillStyle = 'rgba(2,4,14,' + (0.58 + 0.2 * (1 - br)) + ')'; c.fillRect(0, 0, W, H);
+  }
   if (br > 0) {
     if (!low) { const rg = c.createRadialGradient(W / 2, H * 0.35, 10, W / 2, H * 0.35, Math.max(W, H) * 0.6); rg.addColorStop(0, 'rgba(120,90,255,' + 0.3 * br + ')'); rg.addColorStop(1, 'rgba(120,90,255,0)'); c.fillStyle = rg; }
     else c.fillStyle = 'rgba(100,80,220,' + 0.1 * br + ')';

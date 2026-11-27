@@ -31,13 +31,14 @@ async function openZip(buf) {
 /* ---- .osu (mania) ---- */
 function parseOsu(text) {
   text = text.replace(/^﻿/, '');
-  const g = {}, m = {}, d = {}, objs = [], tps = []; let sec = '';
+  const g = {}, m = {}, d = {}, objs = [], tps = []; let sec = '', bgFile = '';
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line || line.startsWith('//')) continue;
     if (line[0] === '[' && line.endsWith(']')) { sec = line.slice(1, -1); continue; }
     if (sec === 'HitObjects') { objs.push(line); continue; }
     if (sec === 'TimingPoints') { tps.push(line); continue; }
+    if (sec === 'Events') { const mm = /^0\s*,\s*0\s*,\s*"([^"]+)"/.exec(line); if (mm && !bgFile) bgFile = mm[1].replace(/\\/g, '/').split('/').pop(); continue; }
     const i = line.indexOf(':'); if (i < 0) continue;
     const k = line.slice(0, i).trim(), v = line.slice(i + 1).trim();
     if (sec === 'General') g[k] = v; else if (sec === 'Metadata') m[k] = v; else if (sec === 'Difficulty') d[k] = v;
@@ -57,7 +58,7 @@ function parseOsu(text) {
   notes.sort((a, b) => a.t - b.t || a.lane - b.lane);
   let bpm = 0;
   for (const l of tps) { const p = l.split(','); const bl = parseFloat(p[1]); if (bl > 0 && (p[6] === undefined || p[6].trim() === '1')) { bpm = Math.round(60000 / bl); break; } }
-  return { keys, notes, bpm, audio: g.AudioFilename || '', preview: parseInt(g.PreviewTime, 10) || 0, od: d.OverallDifficulty !== undefined ? parseFloat(d.OverallDifficulty) : NaN,
+  return { keys, notes, bpm, audio: g.AudioFilename || '', preview: parseInt(g.PreviewTime, 10) || 0, bg: bgFile, od: d.OverallDifficulty !== undefined ? parseFloat(d.OverallDifficulty) : NaN,
     title: m.TitleUnicode || m.Title || '(제목 없음)', artist: m.ArtistUnicode || m.Artist || '', version: m.Version || '' };
 }
 
@@ -112,13 +113,15 @@ async function parseFiles(files) {
       for (const e of z.entries) { if (e.name.endsWith('/')) continue; pool.push({ name: e.name.split('/').pop(), read: () => z.read(e) }); }
     } else pool.push({ name: f.name, read: () => f.arrayBuffer() });
   }
-  const out = [], bufCache = new Map();
+  const out = [], bufCache = new Map(), imgCache = new Map();
   for (const p of pool.filter(p => p.name.toLowerCase().endsWith('.osu'))) {
     const c = parseOsu(new TextDecoder('utf-8').decode(await p.read()));
     if (c.error || !c.notes.length) continue;
     const a = pool.find(q => q.name.toLowerCase() === c.audio.toLowerCase());
     if (!a) continue;
+    const im = c.bg && pool.find(q => q.name.toLowerCase() === c.bg.toLowerCase());
     out.push({
+      img: im ? () => { if (!imgCache.has(im)) imgCache.set(im, im.read().then(b => URL.createObjectURL(new Blob([b], { type: /\.png$/i.test(im.name) ? 'image/png' : 'image/jpeg' }))).catch(() => null)); return imgCache.get(im); } : null,
       title: c.title, artist: c.artist, version: c.version, preview: c.preview, ...fileLevel(c), keys: c.keys, notes: c.notes, bpm: c.bpm, level: computeLevel(c.notes),
       load: () => { if (!bufCache.has(a)) bufCache.set(a, a.read().then(decode)); return bufCache.get(a); }
     });

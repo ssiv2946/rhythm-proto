@@ -214,3 +214,10 @@ input.vert::-webkit-slider-thumb{margin-left:-6px}
 .jacket .eq s{width:3px;height:100%;background:#fff;border-radius:1px;transform-origin:bottom;animation:eqb .8s ease-in-out infinite alternate}
 .jacket .eq s:nth-child(2){animation-delay:-.3s;animation-duration:.6s}.jacket .eq s:nth-child(3){animation-delay:-.5s;animation-duration:.9s}.jacket .eq s:nth-child(4){animation-delay:-.2s;animation-duration:.7s}
 @keyframes eqb{from{transform:scaleY(.2)}to{transform:scaleY(1)}}
+
+/* 곡 이미지 */
+.jk.hasimg,.jacket.hasimg{background-size:cover;background-position:center}
+.jk.hasimg span,.jacket.hasimg>span{opacity:0}
+#select::before{content:"";position:absolute;inset:-20px;z-index:0;background:var(--bgimg) center/cover no-repeat;filter:blur(22px) brightness(.38) saturate(1.2);opacity:0;transition:opacity .5s;pointer-events:none}
+#select.hasbg::before{opacity:1}
+#select>*{position:relative;z-index:1}

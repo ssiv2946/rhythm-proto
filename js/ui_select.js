@@ -5,6 +5,33 @@ const SEL = { gi: 0, K: null, ci: 0, delArm: '', groups: [] };
 const GRADE_COL = { S: '#ffe066', A: '#ff9ad1', B: '#7fd6ff', C: '#a6f0a0', D: '#b9b5c8' };
 const BUCKET_COL = ['#ffe066', '#ffcf4d', '#ffbd47', '#ffa64d', '#ff9460', '#ff8174', '#ff6f8a', '#f95ca0', '#f04aa8', '#d63fb8', '#b83cc4', '#ff3b4f'];
 
+/* ---------- 곡 이미지 (.osz 안의 배경 그림) ---------- */
+const IMG = new Map(); // gid → url | null
+function groupImg(g) {
+  if (!g) return Promise.resolve(null);
+  if (IMG.has(g.gid)) return Promise.resolve(IMG.get(g.gid));
+  const c = g.charts.find(x => x.img);
+  const p = c ? c.img().then(u => { IMG.set(g.gid, u); return u; }) : (IMG.set(g.gid, null), Promise.resolve(null));
+  return p;
+}
+function paintImg(el, url) {
+  if (!el) return;
+  if (url) { el.style.backgroundImage = 'url("' + url + '")'; el.classList.add('hasimg'); }
+}
+function applyImages() {
+  const root = $('#select'), cur = curGroup();
+  SEL.groups.forEach(s => {
+    const ids = $$('[data-jg]', root).filter(e => e.dataset.jg === s.gid);
+    if (!ids.length && s !== cur) return;
+    groupImg(s).then(u => {
+      if (!u) return;
+      $$('[data-jg]', $('#select')).filter(e => e.dataset.jg === s.gid).forEach(e => paintImg(e, u));
+      if (curGroup() === s) $('#select').style.setProperty('--bgimg', 'url("' + u + '")'), $('#select').classList.add('hasbg');
+    });
+  });
+  if (cur && IMG.get(cur.gid) === null) { root.classList.remove('hasbg'); }
+}
+
 /* ---------- 곡 목록 ---------- */
 function refreshGroups(keepGid) {
   const old = keepGid || (SEL.groups[SEL.gi] && SEL.groups[SEL.gi].gid);
@@ -55,7 +82,7 @@ function renderSelect() {
     const ks = groupKeys(s);
     const best = s.charts.reduce((m, c) => Math.max(m, (BEST[c.id] || {}).score || 0), 0);
     list.append(h('div', { class: 'song' + (on ? ' on' : ''), style: { '--sh': s.hue }, onclick: () => { if (on) return startSelected(); SEL.gi = i; SEL.ci = 0; SEL.delArm = ''; renderSelect(); } },
-      h('div', { class: 'jk' }, h('span', null, s.title.slice(0, 1).toUpperCase())),
+      h('div', { class: 'jk', 'data-jg': s.gid }, h('span', null, s.title.slice(0, 1).toUpperCase())),
       h('div', { class: 'si' }, h('b', null, s.title), h('span', null, s.artist || '—'),
         h('div', { class: 'kb' }, ks.map(k => h('em', null, k + 'K')), best ? h('u', null, fmtScore(best)) : null)),
       isUser ? h('button', { class: 'del' + (SEL.delArm === s.gid ? ' arm' : ''), title: '삭제', onclick: e => { e.stopPropagation(); deleteGroup(s); } }, SEL.delArm === s.gid ? '삭제?' : '✕') : null));
@@ -69,7 +96,7 @@ function renderSelect() {
   if (g && ch) {
     const ks = groupKeys(g), ds = diffsOf(g, SEL.K), b = BEST[ch.id];
     det.append(
-      h('div', { class: 'jacket' }, h('span', null, g.title.slice(0, 1).toUpperCase()), h('i', { class: 'bpm' }, g.bpm ? 'BPM ' + Math.round(g.bpm) : ''), h('div', { class: 'eq' }, h('s'), h('s'), h('s'), h('s'))),
+      h('div', { class: 'jacket', 'data-jg': g.gid }, h('span', null, g.title.slice(0, 1).toUpperCase()), h('i', { class: 'bpm' }, g.bpm ? 'BPM ' + Math.round(g.bpm) : ''), h('div', { class: 'eq' }, h('s'), h('s'), h('s'), h('s'))),
       h('div', { class: 'meta' }, h('h1', null, g.title), h('p', null, g.artist || '—')),
       h('div', { class: 'ktabs2' }, ks.map(k => h('button', { class: 'kt' + (k === SEL.K ? ' on' : ''), onclick: () => { SEL.K = k; SEL.ci = 0; renderSelect(); } }, k + 'K'))),
       h('div', { class: 'diffs' }, ds.map((d, i) => h('button', { class: 'df' + (i === SEL.ci ? ' on' : ''), onclick: () => { SEL.ci = i; renderSelect(); } }, h('small', null, d.version), h('b', null, lvTxt(d)), h('i', null, d.notes.length + ' notes')))),
@@ -89,6 +116,9 @@ function renderSelect() {
   const nl = $('.song-list', root); nl.scrollTop = keep;
   const on = $('.song.on', nl); if (on) on.scrollIntoView({ block: 'nearest' });
   root.classList.toggle('pv', PV.playing);
+  root.classList.toggle('hasbg', !!(g && IMG.get(g.gid)));
+  if (g && IMG.get(g.gid)) root.style.setProperty('--bgimg', 'url("' + IMG.get(g.gid) + '")');
+  applyImages();
   previewFor(g);
 }
 
@@ -144,7 +174,7 @@ function renderResult(res, isNew, prev) {
   root.append(
     h('div', { class: 'res-card' },
       h('div', { class: 'res-l' },
-        h('div', { class: 'jacket sm' }, h('span', null, ch.title.slice(0, 1).toUpperCase())),
+        h('div', { class: 'jacket sm', 'data-jg': (SEL.groups[SEL.gi] || {}).gid }, h('span', null, ch.title.slice(0, 1).toUpperCase())),
         h('h2', null, ch.title), h('p', null, (ch.artist || '—')),
         h('div', { class: 'chips' }, h('em', null, ch.keys + 'K'), h('em', null, ch.version), h('em', null, lvTxt(ch))),
         h('div', { class: 'chips s' }, h('em', null, 'SPEED ' + res.speed.toFixed(1)), h('em', null, NAME_RANDOM[res.random]), h('em', null, res.fps + ' FPS 판정'))),
