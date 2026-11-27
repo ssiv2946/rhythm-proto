@@ -239,9 +239,9 @@ async function loadBuiltinCharts() {
       const base = root + s.id + '/';
       const pid = 'b-' + s.id;
       for (const c of s.charts || []) {
-        const audioUrl = base + c.audio;
-        const osuUrl = base + c.osu;
-        const bgUrl = c.bg ? base + c.bg : null;
+        const audioUrl = base + encodeURIComponent(c.audio);
+        const osuUrl = base + encodeURIComponent(c.osu);
+        const bgUrl = c.bg ? base + encodeURIComponent(c.bg) : null;
         const item = {
           id: pid + '|' + c.version + '|' + c.keys,
           pid,

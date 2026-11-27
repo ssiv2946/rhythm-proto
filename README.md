@@ -33,3 +33,14 @@ node tools/build-manifest.mjs            # 기본 ./charts
 - 난이도를 직접 정하려면 곡 폴더에 `meta.json`을 두세요: `{ "title": "...", "artist": "...", "levels": { "4K Hard": "★7.5", "Easy": 3 } }`
   (키는 `.osu`의 난이도 이름). 생략하면 앱이 ★ 표기나 추정 별점으로 채워요.
 - 다시 실행해도 기존 manifest의 난이도 값은 유지돼요.
+
+### .osz를 그대로 넣기 (Cloudflare Pages 자동 배포)
+
+1. 저장소의 `incoming/` 폴더에 `.osz`를 넣고 push.
+2. Cloudflare Pages → Settings → Builds 에서 **Build command**를 아래로 설정 (Build output directory는 `/` 그대로).
+   ```
+   node tools/build-manifest.mjs charts --osz incoming && rm -rf incoming
+   ```
+3. 배포할 때마다 `.osz`가 `charts/<곡ID>/`로 풀리고 manifest가 만들어져요. 풀린 파일만 올라가고 `.osz` 원본은 배포물에서 빠져요.
+- 로컬에서는 `rm`을 빼고 `node tools/build-manifest.mjs charts --osz incoming`만 실행하면 돼요.
+- 제한: 파일 1개당 25MiB 초과 시 Cloudflare Pages 업로드가 실패해요(스크립트가 경고). GitHub도 파일당 100MB 제한이 있어요.
