@@ -1,0 +1,13 @@
+'use strict';
+/* ===== 시작 ===== */
+resize();
+showSelect();
+loadUserCharts().then(() => cloudInit());
+
+$('#file').addEventListener('change', e => { importFiles(e.target.files); e.target.value = ''; });
+['dragover', 'drop'].forEach(ev => window.addEventListener(ev, e => {
+  e.preventDefault();
+  if (ev === 'drop' && e.dataTransfer && e.dataTransfer.files.length && isShown('#select')) importFiles(e.dataTransfer.files);
+}));
+document.addEventListener('fullscreenchange', () => { resize(); if (isShown('#opt')) renderOption(); });
+document.addEventListener('contextmenu', e => { if (G) e.preventDefault(); });

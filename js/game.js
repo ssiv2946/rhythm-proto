@@ -1,0 +1,365 @@
+'use strict';
+/* ===== 게임 엔진: 판정(프레임 기준) / 입력 / 그리기 ===== */
+const cv = $('#cv'), c2 = cv.getContext('2d');
+let G = null, Wd = 0, Hd = 0, dpr = 1, lastFrame = 0, fpsT = 0, fpsN = 0, fpsShow = 0;
+
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2.5) * (S.renderScale / 100);
+  Wd = innerWidth; Hd = innerHeight;
+  cv.width = Math.max(2, Math.round(Wd * dpr)); cv.height = Math.max(2, Math.round(Hd * dpr));
+  cv.style.width = Wd + 'px'; cv.style.height = Hd + 'px';
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 150));
+
+/* ---------- 판정표 (프레임 기준) ----------
+   0~13 100% / ~20 90% / ~26 80% / ~33 70% / ~40 60% / ~43 50% / ~46 40% / ~49 30% / ~53 20% / ~59 10~1% / 59 초과 BREAK */
+const JTIERS = [[13, 100], [20, 90], [26, 80], [33, 70], [40, 60], [43, 50], [46, 40], [49, 30], [53, 20]];
+const BUCKETS = ['100%', '90%', '80%', '70%', '60%', '50%', '40%', '30%', '20%', '10%', '1%', 'BREAK'];
+const winMs = () => 60 * 1000 / S.judgeFps;            // 이 값 이상 어긋나면 BREAK
+function judgeOf(dtMs) {
+  const f = Math.floor(Math.abs(dtMs) * S.judgeFps / 1000);
+  for (const [m, p] of JTIERS) if (f <= m) return { pct: p, brk: false, f };
+  if (f <= 59) return { pct: 10 - 9 * (f - 54) / 5, brk: false, f };   // 54~59프레임: 10% → 1%
+  return { pct: 0, brk: true, f };
+}
+function bucketIdx(j) { if (j.brk) return 11; if (j.pct >= 20) return Math.round((100 - j.pct) / 10); return j.pct >= 5.5 ? 9 : 10; }
+function judgeColor(j) { return j.brk ? '#ff3b4f' : j.pct >= 100 ? '#ffe066' : j.pct >= 80 ? '#ffc247' : j.pct >= 60 ? '#ff9a5c' : j.pct >= 30 ? '#ff6f8a' : '#f04aa8'; }
+
+/* ---------- 레이아웃 ---------- */
+function calcLayout(W, H, K) {
+  const laneW = Math.min(W * 0.96 / K, 150, H * 0.22), pw = laneW * K;
+  let left = (W - pw) / 2;
+  if (S.panelAlign === 'left') left = W * 0.02; else if (S.panelAlign === 'right') left = W - pw - W * 0.02;
+  return { laneW, pw, left, judgeY: Math.round(H * (S.judgeLine === 'old' ? 0.9 : 0.78)), u: Math.min(W, H) / 100, s: H / 1080 };
+}
+
+/* ---------- 노트 배치 옵션 (랜덤) ---------- */
+function applyRandom(chart) {
+  const K = chart.keys, notes = chart.notes.map(n => ({ t: n.t, end: n.end || 0, lane: n.lane }));
+  if (S.random === 'mirror') notes.forEach(n => n.lane = K - 1 - n.lane);
+  else if (S.random === 'random') {
+    const perm = [...Array(K).keys()];
+    for (let i = K - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [perm[i], perm[j]] = [perm[j], perm[i]]; }
+    notes.forEach(n => n.lane = perm[n.lane]);
+  } else if (S.random === 'srandom') {
+    const busy = new Array(K).fill(-1e9);
+    for (const n of notes) {
+      const free = []; for (let l = 0; l < K; l++) if (busy[l] < n.t) free.push(l);
+      n.lane = free.length ? free[Math.floor(Math.random() * free.length)] : Math.floor(Math.random() * K);
+      busy[n.lane] = n.end ? n.end + 20 : n.t;
+    }
+  }
+  return notes;
+}
+
+/* ---------- 시작 / 종료 ---------- */
+async function startSong(chart) {
+  show('#ovLoad'); await new Promise(r => setTimeout(r, 30));
+  let buf;
+  try { audio(); buf = await chart.load(); }
+  catch (e) { show('#ovLoad', false); toast('오디오를 불러오지 못했어요 (' + (e && e.message ? e.message : '지원하지 않는 형식') + '). mp3로 바꿔 보세요'); return; }
+  show('#ovLoad', false);
+  if (G) teardown();
+  const K = chart.keys, raw = applyRandom(chart);
+  const notes = raw.map(n => ({ t: n.t, end: n.end, lane: n.lane, hold: !!n.end, state: 'pending' }));
+  const lanes = Array.from({ length: K }, () => []);
+  notes.forEach(n => lanes[n.lane].push(n));
+  lanes.forEach(a => a.sort((x, y) => x.t - y.t));
+  const holds = notes.filter(n => n.hold).length;
+  G = { chart, K, lanes, notes, head: new Array(K).fill(0), drawStart: new Array(K).fill(0), holding: new Array(K).fill(null),
+    down: Array.from({ length: K }, () => new Set()), flash: new Array(K).fill(-1e9),
+    counts: new Array(12).fill(0), sumPct: 0, done: 0, total: notes.length + holds, combo: 0, maxCombo: 0, comboT: 0, pop: null, hits: [],
+    paused: false, ended: false, count: 0, pauseT: 0, buf, src: null, t0: 0, speedPop: -1e9,
+    endTime: Math.max(...notes.map(n => n.hold ? n.end : n.t)) + 1600, keymap: activeKeys(K) };
+  show('#select', false); show('#result', false); show('#game'); resize(); audio();
+  const src = AC.createBufferSource(); src.buffer = buf; src.connect(bgmBus);
+  G.t0 = AC.currentTime + 1.6; src.start(G.t0); G.src = src;
+  const g = G; src.onended = () => { if (G === g && !g.paused && !g.ended) finish(); };
+  requestAnimationFrame(loop);
+}
+function teardown() {
+  if (!G) return; G.ended = true;
+  try { G.src.onended = null; G.src.stop(); } catch (e) {}
+  G = null; ptr.clear();
+}
+function exitGame() { teardown(); show('#ovPause', false); show('#game', false); if (AC && AC.state === 'suspended') AC.resume().catch(() => {}); onGameExit(); }
+function restartGame() { if (!G) return; const ch = G.chart; show('#ovPause', false); teardown(); startSong(ch); }
+
+function buildResult(g) {
+  const rate = g.total ? g.sumPct / g.total : 0, score = Math.round(rate * 10000), c = g.counts.slice();
+  const grade = rate >= 98 ? 'S' : rate >= 90 ? 'A' : rate >= 80 ? 'B' : rate >= 70 ? 'C' : 'D';
+  return { chart: g.chart, counts: c, total: g.total, rate, score, grade, maxCombo: g.maxCombo, brk: c[11],
+    perfect: c[0] === g.total, full: c[11] === 0, speed: S.speed, random: S.random, fader: S.fader, fps: S.judgeFps };
+}
+function finish() {
+  const g = G; if (!g || g.ended) return; g.ended = true;
+  try { g.src.onended = null; g.src.stop(); } catch (e) {}
+  const res = buildResult(g); G = null; ptr.clear();
+  show('#game', false); onGameFinish(res);
+}
+
+/* ---------- 판정 처리 ---------- */
+const nowT = () => (AC.currentTime - G.t0) * 1000 - S.offset;
+function judgeApply(j, tail, dt) {
+  const g = G, now = performance.now();
+  g.counts[bucketIdx(j)]++; g.sumPct += j.pct; g.done++;
+  if (j.brk) g.combo = 0; else { g.combo++; g.maxCombo = Math.max(g.maxCombo, g.combo); g.comboT = now; }
+  if (!tail || j.brk) g.pop = { j, t: now, dt: tail ? 0 : dt };
+  if (!tail && !j.brk) { g.hits.push({ dt, t: now, pct: j.pct }); if (g.hits.length > 14) g.hits.shift(); blip(); }
+}
+function press(L, tIn) {
+  const g = G, arr = g.lanes[L]; g.flash[L] = performance.now();
+  let i = g.head[L]; while (i < arr.length && arr[i].state !== 'pending') i++;
+  if (i >= arr.length) return;
+  const n = arr[i], dt = tIn - n.t; if (dt < -winMs()) return;       // 너무 이른 입력은 무시
+  const j = judgeOf(dt);
+  if (n.hold) {
+    if (j.brk) { n.state = 'missed'; judgeApply(j, false, dt); judgeApply(j, true, 0); }
+    else { n.state = 'holding'; g.holding[L] = n; judgeApply(j, false, dt); }
+  } else { n.state = j.brk ? 'missed' : 'hit'; judgeApply(j, false, dt); }
+}
+function release(L, tIn) {
+  const g = G, h = g.holding[L]; if (!h) return; g.holding[L] = null;
+  const j = tIn >= h.end ? { pct: 100, brk: false } : judgeOf(h.end - tIn);   // 롱노트 끝: 일찍 뗀 만큼 같은 판정표로 계산
+  h.state = j.brk ? 'broken' : 'hit'; judgeApply(j, true, 0);
+}
+function inputTime(e) {
+  let d = 0; if (S.lowLatency) { d = performance.now() - e.timeStamp; if (!(d >= 0 && d < 120)) d = 0; }
+  return nowT() - d - S.inputDelay;
+}
+function inDown(L, id, e) { const g = G; if (!g || g.paused || g.ended || g.count) return; g.down[L].add(id); press(L, inputTime(e)); }
+function inUp(L, id, e) { const g = G; if (!g) return; if (!g.down[L].delete(id)) return; if (g.down[L].size === 0 && !g.paused && !g.ended) release(L, inputTime(e)); }
+
+/* ---------- 입력: 터치/마우스 ---------- */
+const ptr = new Map();
+const laneAt = x => { const l = calcLayout(Wd, Hd, G.K); return clamp(Math.floor((x - l.left) / l.laneW), 0, G.K - 1); };
+cv.addEventListener('pointerdown', e => {
+  if (!G) return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  const L = laneAt(e.clientX); ptr.set(e.pointerId, L); inDown(L, 'p' + e.pointerId, e);
+});
+const ptrUp = e => { const L = ptr.get(e.pointerId); if (L === undefined) return; ptr.delete(e.pointerId); if (G) inUp(L, 'p' + e.pointerId, e); };
+cv.addEventListener('pointerup', ptrUp); cv.addEventListener('pointercancel', ptrUp);
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ---------- 입력: 키보드 / 기능키 ---------- */
+function changeSpeed(v) { S.speed = clamp(r1(v), 1, 10); saveS(); if (G) G.speedPop = performance.now(); refreshPauseSpeed(); }
+window.addEventListener('keydown', e => {
+  if (!G) return;
+  const code = e.code, f = S.fn;
+  if (code === 'Escape') { if (!G.paused && !G.ended) pauseGame(); return; }
+  if (code === f.slower) { e.preventDefault(); changeSpeed(S.speed - 0.5); return; }
+  if (code === f.faster) { e.preventDefault(); changeSpeed(S.speed + 0.5); return; }
+  if (code === f.half) { e.preventDefault(); changeSpeed(S.speed / 2); return; }
+  if (code === f.double) { e.preventDefault(); changeSpeed(S.speed * 2); return; }
+  if (code === f.bgDark) { e.preventDefault(); S.bgBright = clamp(S.bgBright - 10, 0, 100); saveS(); return; }
+  if (code === f.bgBright) { e.preventDefault(); S.bgBright = clamp(S.bgBright + 10, 0, 100); saveS(); return; }
+  if (code === f.restart) { e.preventDefault(); if (S.quickRestart) restartGame(); return; }
+  if (!G.keymap) return;
+  const L = G.keymap.indexOf(code); if (L < 0) return; e.preventDefault(); if (e.repeat) return; inDown(L, 'k' + code, e);
+});
+window.addEventListener('keyup', e => { if (!G || !G.keymap) return; const L = G.keymap.indexOf(e.code); if (L < 0) return; e.preventDefault(); inUp(L, 'k' + e.code, e); });
+
+/* ---------- 진행 ---------- */
+function update(t) {
+  const g = G, w = winMs();
+  for (let L = 0; L < g.K; L++) {
+    const arr = g.lanes[L], h = g.holding[L];
+    if (h && t >= h.end) { h.state = 'hit'; g.holding[L] = null; judgeApply({ pct: 100, brk: false }, true, 0); }
+    while (g.head[L] < arr.length) {
+      const n = arr[g.head[L]];
+      if (n.state !== 'pending') { g.head[L]++; continue; }
+      if (t - n.t >= w) { n.state = 'missed'; const j = { pct: 0, brk: true }; judgeApply(j, false, 0); if (n.hold) judgeApply(j, true, 0); g.head[L]++; } else break;
+    }
+    while (g.drawStart[L] < arr.length) { const n = arr[g.drawStart[L]]; if ((n.hold ? n.end : n.t) < t - 500) g.drawStart[L]++; else break; }
+  }
+  if (t > g.endTime) finish();
+}
+function loop(ts) {
+  const g = G; if (!g) return;
+  if (S.fpsLimit > 0 && ts - lastFrame < 1000 / S.fpsLimit - 1.5) { requestAnimationFrame(loop); return; }
+  lastFrame = ts; fpsN++; if (ts - fpsT >= 500) { fpsShow = Math.round(fpsN * 1000 / (ts - fpsT)); fpsN = 0; fpsT = ts; }
+  const t = g.paused ? g.pauseT : nowT();
+  if (!g.paused && !g.ended) update(t);
+  if (G) { c2.setTransform(dpr, 0, 0, dpr, 0, 0); drawPlayfield(c2, Wd, Hd, G, t, {}); if (S.showFps) { c2.fillStyle = '#7dff9b'; c2.font = '700 13px system-ui'; c2.textAlign = 'left'; c2.textBaseline = 'bottom'; c2.fillText(fpsShow + ' FPS', 10, Hd - 8); } }
+  if (G && !G.ended) requestAnimationFrame(loop);
+}
+
+/* ---------- 일시정지 ---------- */
+function refreshPauseSpeed() { const e = $('#pSpV'); if (e) e.textContent = S.speed.toFixed(1); }
+function pauseGame() {
+  const g = G; if (!g || g.paused || g.ended) return;
+  g.pauseT = nowT(); g.paused = true;
+  g.down.forEach((s, L) => { if (g.holding[L]) { g.holding[L].state = 'broken'; g.holding[L] = null; judgeApply({ pct: 0, brk: true }, true, 0); } s.clear(); });
+  try { AC.suspend(); } catch (e) {}
+  refreshPauseSpeed(); show('#ovPause');
+}
+function resumeGame() {
+  const g = G; if (!g || !g.paused) return;
+  show('#ovPause', false); g.count = 3;
+  const tick = () => {
+    if (G !== g) return; g.count--;
+    if (g.count <= 0) { g.count = 0; AC.resume().then(() => { if (G === g) g.paused = false; }).catch(() => { if (G === g) g.paused = false; }); }
+    else setTimeout(tick, 650);
+  };
+  setTimeout(tick, 650);
+}
+$('#pauseBtn').addEventListener('click', pauseGame);
+$('#pResume').onclick = resumeGame; $('#pRetry').onclick = restartGame; $('#pExit').onclick = exitGame;
+$('#pSpM').onclick = () => changeSpeed(S.speed - 0.5); $('#pSpP').onclick = () => changeSpeed(S.speed + 0.5);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
+
+/* =========================================================
+   그리기 (게임 화면 · 옵션 미리보기 공용)
+   g: 게임 상태 / opt.preview: 미리보기용(HUD 생략)
+   ========================================================= */
+function rr(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+const NOTE_COL = { white: ['#f4f6ff', '#8f9bff'], blue: ['#46d9ff', '#1b86c8'] };
+const BEAM_COL = { white: '160,170,255', blue: '70,217,255' };
+
+function drawPlayfield(c, W, H, g, t, opt) {
+  const K = g.K, L0 = calcLayout(W, H, K), { laneW, pw, left, judgeY, u, s } = L0, ap = approachMs(), now = performance.now();
+  const low = S.gfx === 'low', po = S.panelOpacity / 100, br = S.bgBright / 100;
+  // 배경
+  const bg = c.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0b0e22'); bg.addColorStop(1, '#04050c');
+  c.fillStyle = bg; c.fillRect(0, 0, W, H);
+  if (br > 0) {
+    if (!low) { const rg = c.createRadialGradient(W / 2, H * 0.35, 10, W / 2, H * 0.35, Math.max(W, H) * 0.6); rg.addColorStop(0, 'rgba(120,90,255,' + 0.3 * br + ')'); rg.addColorStop(1, 'rgba(120,90,255,0)'); c.fillStyle = rg; }
+    else c.fillStyle = 'rgba(100,80,220,' + 0.1 * br + ')';
+    c.fillRect(0, 0, W, H);
+  }
+  // 레인 (패널 투명도)
+  c.save(); c.globalAlpha = po;
+  for (let L = 0; L < K; L++) {
+    const x0 = left + L * laneW; c.fillStyle = L % 2 ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.075)'; c.fillRect(x0, 0, laneW, H);
+    const down = g.down[L].size > 0, age = now - g.flash[L], a = down ? 0.42 : age < 160 ? 0.42 * (1 - age / 160) : 0;
+    if (a > 0) {
+      const col = BEAM_COL[laneColor(K, L)];
+      if (low) { c.fillStyle = 'rgba(' + col + ',' + a * 0.6 + ')'; c.fillRect(x0, judgeY - H * 0.25, laneW, H * 0.25); }
+      else { const gr = c.createLinearGradient(0, judgeY, 0, judgeY - H * 0.5); gr.addColorStop(0, 'rgba(' + col + ',' + a + ')'); gr.addColorStop(1, 'rgba(' + col + ',0)'); c.fillStyle = gr; c.fillRect(x0, judgeY - H * 0.5, laneW, H * 0.5); }
+    }
+  }
+  c.strokeStyle = 'rgba(255,255,255,0.13)'; c.lineWidth = 1; c.beginPath();
+  for (let L = 0; L <= K; L++) { const x = Math.round(left + L * laneW) + 0.5; c.moveTo(x, 0); c.lineTo(x, H); } c.stroke();
+  c.strokeStyle = 'rgba(140,155,255,0.65)'; c.lineWidth = 2; c.beginPath(); c.moveTo(left, 0); c.lineTo(left, H); c.moveTo(left + pw, 0); c.lineTo(left + pw, H); c.stroke();
+  c.restore();
+  // 노트 (+페이더)
+  const nh = clamp(laneW * 0.2, 12, 26), yOf = nt => judgeY - (nt - t) / ap * judgeY;
+  const FL = S.faderLen / 100, FF = Math.max(0.001, S.faderFeather / 100 * 0.5);
+  const fadeA = y => { if (S.fader === 'none') return 1; const p = y / judgeY; return S.fader === 'in' ? clamp((p - FL) / FF, 0, 1) : clamp((1 - FL - p) / FF, 0, 1); };
+  for (let L = 0; L < K; L++) {
+    const arr = g.lanes[L], x0 = left + L * laneW, ck = laneColor(K, L), col = NOTE_COL[ck];
+    for (let i = g.drawStart[L]; i < arr.length; i++) {
+      const n = arr[i]; if (n.t - t > ap + 120) break;
+      if (n.state === 'hit') continue;
+      const dim = n.state === 'missed' || n.state === 'broken', hold = n.state === 'holding';
+      let yh = yOf(n.t);
+      const fa = hold ? 1 : fadeA(clamp(yh, 0, judgeY));
+      if (fa <= 0.01) continue;
+      c.globalAlpha = (dim ? 0.32 : 1) * fa;
+      if (n.hold) {
+        const yt = yOf(n.end); if (hold) yh = Math.min(yh, judgeY);
+        const top = Math.max(yt, -30), bot = yh;
+        if (bot > top) { c.fillStyle = hold ? 'rgba(255,255,255,0.55)' : ck === 'blue' ? 'rgba(70,217,255,0.38)' : 'rgba(190,200,255,0.34)'; rr(c, x0 + laneW * 0.2, top, laneW * 0.6, bot - top, 6); c.fill(); }
+      }
+      if (yh > -nh && yh < H + nh) {
+        if (hold && !low) { c.shadowColor = '#fff'; c.shadowBlur = 14; }
+        c.fillStyle = col[0]; rr(c, x0 + 3, yh - nh, laneW - 6, nh, nh * 0.35); c.fill();
+        c.fillStyle = col[1]; rr(c, x0 + 3, yh - nh * 0.28, laneW - 6, nh * 0.28, nh * 0.2); c.fill();
+        c.shadowBlur = 0;
+      }
+      c.globalAlpha = 1;
+    }
+  }
+  // 판정선
+  c.save(); if (!low) { c.shadowColor = '#ff5fa2'; c.shadowBlur = 14; } c.fillStyle = '#ff5fa2'; c.fillRect(left, judgeY - 2, pw, 4); c.restore();
+  // 패드
+  const padH = Math.max(10, H - judgeY - (S.judgeLine === 'old' ? 6 : 18));
+  for (let L = 0; L < K; L++) {
+    const x0 = left + L * laneW, down = g.down[L].size > 0, blue = laneColor(K, L) === 'blue';
+    c.fillStyle = down ? (blue ? 'rgba(70,217,255,0.55)' : 'rgba(190,200,255,0.5)') : 'rgba(255,255,255,0.07)';
+    rr(c, x0 + 4, judgeY + 10, laneW - 8, padH - 4, 14); c.fill();
+    c.strokeStyle = down ? '#fff' : 'rgba(255,255,255,0.18)'; c.lineWidth = 2; c.stroke();
+    if (g.keymap) { c.fillStyle = 'rgba(255,255,255,0.4)'; c.font = '700 ' + Math.round(clamp(laneW * 0.28, 12, 26)) + 'px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(KEYLABEL(g.keymap[L]), x0 + laneW / 2, judgeY + 10 + (padH - 4) / 2); }
+  }
+  if (!opt.preview) drawHUD(c, W, H, g, t, L0, now);
+  drawIndicators(c, W, H, g, L0, now);
+  if (!opt.preview) {
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    if (g.count) { c.fillStyle = '#fff'; c.font = '900 ' + Math.round(clamp(u * 18, 70, 150)) + 'px system-ui'; c.fillText(g.count, W / 2, H * 0.45); }
+    else if (t < -300) { c.fillStyle = 'rgba(255,255,255,0.8)'; c.font = '800 ' + Math.round(clamp(u * 5, 26, 52)) + 'px system-ui'; c.fillText('READY', W / 2, H * 0.42); }
+    if (now - g.speedPop < 1100) { c.globalAlpha = clamp(1 - (now - g.speedPop - 700) / 400, 0, 1); c.fillStyle = '#fff'; c.font = '800 ' + Math.round(clamp(u * 4, 20, 36)) + 'px system-ui'; c.fillText('SPEED ' + S.speed.toFixed(1), W / 2, H * 0.14); c.globalAlpha = 1; }
+  }
+}
+
+function drawHUD(c, W, H, g, t, L0, now) {
+  const { u } = L0, dur = g.buf.duration * 1000, prog = clamp(t / dur, 0, 1);
+  c.fillStyle = 'rgba(255,255,255,0.1)'; c.fillRect(0, 0, W, 4); c.fillStyle = '#ff5fa2'; c.fillRect(0, 0, W * prog, 4);
+  const score = g.total ? g.sumPct / g.total * 10000 : 0;
+  c.textBaseline = 'top'; c.textAlign = 'right'; c.fillStyle = '#fff'; c.font = '800 ' + Math.round(clamp(u * 4.2, 20, 40)) + 'px system-ui';
+  c.fillText(pad7(score), W - 14, 14);
+  c.fillStyle = 'rgba(255,255,255,0.6)'; c.font = '600 ' + Math.round(clamp(u * 2.4, 12, 18)) + 'px system-ui';
+  c.fillText((g.done ? g.sumPct / g.done : 100).toFixed(2) + '%', W - 14, 14 + clamp(u * 4.8, 24, 46));
+  c.textAlign = 'left'; c.fillStyle = 'rgba(255,255,255,0.45)'; c.font = '600 ' + Math.round(clamp(u * 2.3, 11, 16)) + 'px system-ui';
+  c.fillText(g.chart.title + '  [' + g.chart.version + ']', 66, 18);
+}
+
+/* 인디케이터: 콤보 / 판정 / EARLY·LATE / 트래커 (위치는 VISUAL > INDICATOR 설정) */
+function drawIndicators(c, W, H, g, L0, now) {
+  const { u, s, left, pw } = L0, cx = left + pw / 2, yc = S.comboY, rate = g.done ? g.sumPct / g.done : 100;
+  // 콤보
+  if (g.combo >= 2) {
+    const age = now - g.comboT, sc = S.comboAnim === 'new' ? 1 + Math.max(0, 0.25 * (1 - age / 120)) : 1;
+    c.save(); c.translate(cx, H - yc * s); c.scale(sc, sc); c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = 'rgba(255,255,255,0.92)'; c.font = '900 ' + Math.round(clamp(u * 9, 36, 90)) + 'px system-ui'; c.fillText(g.combo, 0, 0);
+    c.fillStyle = 'rgba(255,255,255,0.5)'; c.font = '700 ' + Math.round(clamp(u * 2.6, 11, 20)) + 'px system-ui'; c.fillText('COMBO', 0, clamp(u * 5.4, 26, 52));
+    c.restore();
+  }
+  // 판정
+  const p = g.pop;
+  if (p && now - p.t < 520) {
+    const age = now - p.t, a = age < 380 ? 1 : 1 - (age - 380) / 140, sc = S.judgeAnim === 'new' ? 1 + Math.max(0, 0.18 * (1 - age / 100)) : 1;
+    c.save(); c.globalAlpha = a; c.translate(cx, H - S.judgeTY * s); c.scale(sc, sc); c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = judgeColor(p.j); c.font = '900 ' + Math.round(clamp(u * 4, 18, 40)) + 'px system-ui';
+    c.fillText(p.j.brk ? 'BREAK' : 'MAX ' + Math.round(p.j.pct) + '%', 0, 0); c.restore();
+    // EARLY / LATE 문자
+    if ((S.elMode === 'text' || S.elMode === 'both') && !p.j.brk && p.dt && Math.abs(p.dt) > S.elThresh) {
+      c.save(); c.globalAlpha = a; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 ' + Math.round(clamp(u * 2.3, 11, 17)) + 'px system-ui';
+      c.fillStyle = p.dt < 0 ? '#6ab7ff' : '#ff9aa8'; c.fillText(p.dt < 0 ? 'EARLY' : 'LATE', cx, H - S.judgeTY * s + clamp(u * 3.6, 18, 32)); c.restore();
+    }
+  }
+  // EARLY/LATE 막대
+  if (S.elMode === 'bar' || S.elMode === 'both') {
+    const w = Math.min(pw * 0.8, 360 * Math.max(s, 0.6)), y = H - S.elY * s, range = winMs();
+    c.save(); c.fillStyle = 'rgba(255,255,255,0.16)'; c.fillRect(cx - w / 2, y - 2, w, 4);
+    c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(cx - 1, y - 9, 2, 18);
+    c.font = '700 ' + Math.round(clamp(u * 1.8, 9, 13)) + 'px system-ui'; c.textBaseline = 'middle'; c.textAlign = 'right'; c.fillStyle = '#6ab7ff'; c.fillText('EARLY', cx - w / 2 - 6, y);
+    c.textAlign = 'left'; c.fillStyle = '#ff9aa8'; c.fillText('LATE', cx + w / 2 + 6, y);
+    for (const hit of g.hits) {
+      const age = now - hit.t; if (age > 1500) continue;
+      c.globalAlpha = 1 - age / 1500; c.fillStyle = hit.pct >= 100 ? '#ffe066' : hit.pct >= 60 ? '#7dff9b' : '#ff9aa8';
+      c.fillRect(cx + clamp(hit.dt / range, -1, 1) * w / 2 - 2, y - 12, 4, 24);
+    }
+    c.restore();
+  }
+  // 트래커
+  const m = S.tracker; if (m === 'off') return;
+  const cnt = g.counts, c100 = cnt[0], mid = cnt.slice(1, 11).reduce((a, b) => a + b, 0), brk = cnt[11];
+  const y = H - S.trackerY * s, fs = Math.round(clamp(u * 2.6, 12, 19));
+  c.save(); c.textBaseline = 'middle'; c.textAlign = 'center';
+  const accTxt = () => { c.fillStyle = '#fff'; c.font = '800 ' + Math.round(fs * 1.3) + 'px system-ui'; c.fillText(rate.toFixed(2) + '%', cx, y); };
+  const judTxt = (yy) => { c.font = '700 ' + fs + 'px system-ui'; c.fillStyle = '#ffe066'; c.textAlign = 'right'; c.fillText('MAX100% ' + c100, cx - 8, yy); c.textAlign = 'center'; c.fillStyle = '#ff9aa8'; c.fillText('·', cx, yy); c.textAlign = 'left'; c.fillStyle = '#ff6f8a'; c.fillText('90~1% ' + mid + '   BREAK ' + brk, cx + 8, yy); };
+  if (m === 'in-acc' || m === 'both') accTxt();
+  if (m === 'in-judge') judTxt(y);
+  if (m === 'in-all') { accTxt(); judTxt(y + fs * 1.9); }
+  if (m === 'out' || m === 'both') {
+    const side = left > 170 || S.panelAlign === 'right' ? 'l' : 'r', px = side === 'l' ? left - 14 : left + pw + 14;
+    c.textAlign = side === 'l' ? 'right' : 'left'; let yy = H - 520 * s;
+    c.font = '800 ' + Math.round(fs * 1.5) + 'px system-ui'; c.fillStyle = '#fff'; c.fillText(rate.toFixed(2) + '%', px, yy); yy += fs * 2.2;
+    c.font = '700 ' + fs + 'px system-ui';
+    c.fillStyle = '#ffe066'; c.fillText('MAX 100%  ' + c100, px, yy); yy += fs * 1.6;
+    c.fillStyle = '#ff9a5c'; c.fillText('MAX 90~1%  ' + mid, px, yy); yy += fs * 1.6;
+    c.fillStyle = '#ff3b4f'; c.fillText('BREAK  ' + brk, px, yy);
+  }
+  c.restore();
+}

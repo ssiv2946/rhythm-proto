@@ -1,0 +1,201 @@
+'use strict';
+/* ===== 채보: .osz 읽기, .osu 파서, 저장, 데모 곡 ===== */
+
+/* ---- zip (외부 라이브러리 없이) ---- */
+async function openZip(buf) {
+  if (typeof DecompressionStream === 'undefined') throw new Error('이 브라우저는 압축 해제를 지원하지 않아요 (최신 Chrome/Safari 필요)');
+  const dv = new DataView(buf); let eocd = -1;
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 22 - 65535); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('zip 형식이 아니에요');
+  const count = dv.getUint16(eocd + 10, true), cdOff = dv.getUint32(eocd + 16, true);
+  const td = new TextDecoder('utf-8'); const entries = []; let p = cdOff;
+  for (let i = 0; i < count; i++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), usize = dv.getUint32(p + 24, true);
+    const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
+    entries.push({ name: td.decode(new Uint8Array(buf, p + 46, nlen)), method, csize, usize, lho });
+    p += 46 + nlen + elen + clen;
+  }
+  async function read(e) {
+    const nl = dv.getUint16(e.lho + 26, true), el = dv.getUint16(e.lho + 28, true);
+    const raw = new Uint8Array(buf, e.lho + 30 + nl + el, e.csize);
+    if (e.method === 0) return raw.slice().buffer;
+    if (e.method === 8) return await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+    throw new Error('지원하지 않는 압축 방식이에요');
+  }
+  return { entries, read };
+}
+
+/* ---- .osu (mania) ---- */
+function parseOsu(text) {
+  text = text.replace(/^﻿/, '');
+  const g = {}, m = {}, d = {}, objs = [], tps = []; let sec = '';
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('//')) continue;
+    if (line[0] === '[' && line.endsWith(']')) { sec = line.slice(1, -1); continue; }
+    if (sec === 'HitObjects') { objs.push(line); continue; }
+    if (sec === 'TimingPoints') { tps.push(line); continue; }
+    const i = line.indexOf(':'); if (i < 0) continue;
+    const k = line.slice(0, i).trim(), v = line.slice(i + 1).trim();
+    if (sec === 'General') g[k] = v; else if (sec === 'Metadata') m[k] = v; else if (sec === 'Difficulty') d[k] = v;
+  }
+  if (parseInt(g.Mode || '0', 10) !== 3) return { error: 'mania(키 모드) 맵이 아니에요' };
+  const keys = clamp(Math.round(parseFloat(d.CircleSize || '4')), 1, 18);
+  const notes = [];
+  for (const line of objs) {
+    const p = line.split(','); if (p.length < 4) continue;
+    const x = +p[0], t = Math.round(+p[2]), type = +p[3];
+    const lane = clamp(Math.floor(x * keys / 512), 0, keys - 1);
+    if (type & 128) {
+      const end = parseInt((p[5] || '').split(':')[0], 10);
+      if (end > t + 80) notes.push({ t, end, lane }); else notes.push({ t, lane });
+    } else if (type & 1) notes.push({ t, lane });
+  }
+  notes.sort((a, b) => a.t - b.t || a.lane - b.lane);
+  let bpm = 0;
+  for (const l of tps) { const p = l.split(','); const bl = parseFloat(p[1]); if (bl > 0 && (p[6] === undefined || p[6].trim() === '1')) { bpm = Math.round(60000 / bl); break; } }
+  return { keys, notes, bpm, audio: g.AudioFilename || '',
+    title: m.TitleUnicode || m.Title || '(제목 없음)', artist: m.ArtistUnicode || m.Artist || '', version: m.Version || '' };
+}
+
+function computeLevel(notes) {
+  if (notes.length < 2) return 1;
+  const dur = (notes[notes.length - 1].t - notes[0].t) / 1000;
+  return clamp(Math.round(notes.length / Math.max(dur, 1) * 1.15), 1, 15);
+}
+
+/* ---- 파일 → 채보 목록 ---- */
+async function parseFiles(files) {
+  const pool = [];
+  for (const f of files) {
+    const low = f.name.toLowerCase();
+    if (low.endsWith('.osz') || low.endsWith('.zip')) {
+      const z = await openZip(await f.arrayBuffer());
+      for (const e of z.entries) { if (e.name.endsWith('/')) continue; pool.push({ name: e.name.split('/').pop(), read: () => z.read(e) }); }
+    } else pool.push({ name: f.name, read: () => f.arrayBuffer() });
+  }
+  const out = [], bufCache = new Map();
+  for (const p of pool.filter(p => p.name.toLowerCase().endsWith('.osu'))) {
+    const c = parseOsu(new TextDecoder('utf-8').decode(await p.read()));
+    if (c.error || !c.notes.length) continue;
+    const a = pool.find(q => q.name.toLowerCase() === c.audio.toLowerCase());
+    if (!a) continue;
+    out.push({
+      title: c.title, artist: c.artist, version: c.version, keys: c.keys, notes: c.notes, bpm: c.bpm, level: computeLevel(c.notes),
+      load: () => { if (!bufCache.has(a)) bufCache.set(a, a.read().then(decode)); return bufCache.get(a); }
+    });
+  }
+  return out;
+}
+
+/* ---- IndexedDB: 불러온 채보를 이 기기에 저장(편의용) ---- */
+function idb() { return new Promise((res, rej) => { try { const r = indexedDB.open('rhythm-proto', 1); r.onupgradeneeded = () => r.result.createObjectStore('sets', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }); }
+async function dbPut(rec) { try { const db = await idb(); await new Promise((res, rej) => { const tx = db.transaction('sets', 'readwrite'); tx.objectStore('sets').put(rec); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); return true; } catch (e) { return false; } }
+async function dbAll() { try { const db = await idb(); return await new Promise((res, rej) => { const r = db.transaction('sets').objectStore('sets').getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); } catch (e) { return []; } }
+async function dbDel(id) { try { const db = await idb(); await new Promise((res, rej) => { const tx = db.transaction('sets', 'readwrite'); tx.objectStore('sets').delete(id); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } catch (e) {} }
+
+/* ---- 최고 기록 / 통계 ---- */
+let BEST = {}, STATS = { plays: 0 };
+try { BEST = JSON.parse(localStorage.getItem('rp2-best') || '{}'); STATS = Object.assign(STATS, JSON.parse(localStorage.getItem('rp2-stats') || '{}')); } catch (e) {}
+const saveBest = () => { try { localStorage.setItem('rp2-best', JSON.stringify(BEST)); localStorage.setItem('rp2-stats', JSON.stringify(STATS)); } catch (e) {} };
+
+/* ---- 데모 곡: 직접 합성 + 자동 채보 (오리지널) ---- */
+const DEMO = { bpm: 128, bars: 32 };
+function makeDemoAudio(ac) {
+  const sr = ac.sampleRate, beat = 60 / DEMO.bpm, dur = DEMO.bars * 4 * beat + 2.5, TAU = Math.PI * 2;
+  const buf = ac.createBuffer(2, Math.ceil(dur * sr), sr), L = buf.getChannelData(0), R = buf.getChannelData(1), rnd = mulberry32(11);
+  function put(t0, len, pan, fn) {
+    const s = Math.floor(t0 * sr), n = Math.floor(len * sr), gl = pan > 0 ? 1 - pan : 1, gr = pan < 0 ? 1 + pan : 1;
+    for (let i = 0; i < n; i++) { const j = s + i; if (j >= L.length) break; const v = fn(i / sr, i / n); L[j] += v * gl; R[j] += v * gr; }
+  }
+  const tri = x => 2 * Math.abs(2 * (x - Math.floor(x + 0.5))) - 1;
+  const kick = t => put(t, 0.4, 0, tt => Math.sin(TAU * (48 * tt + (95 / 28) * (1 - Math.exp(-28 * tt)))) * Math.exp(-tt * 8) * 0.95);
+  const snare = t => put(t, 0.28, 0, tt => (rnd() * 2 - 1) * Math.exp(-tt * 20) * 0.55 + Math.sin(TAU * 185 * tt) * Math.exp(-tt * 26) * 0.4);
+  let hp = 0;
+  const hat = (t, open, pan, vol) => put(t, open ? 0.3 : 0.08, pan, tt => { const n = rnd() * 2 - 1; const v = n - hp; hp = n; return v * Math.exp(-tt * (open ? 16 : 70)) * 0.2 * vol; });
+  const bass = (t, f, len) => put(t, len, 0, (tt, u) => { const env = Math.min(1, tt / 0.006) * Math.exp(-tt * 3.5) * (u > 0.85 ? (1 - u) / 0.15 : 1); const ph = tt * f; return (Math.sin(TAU * ph) + 0.35 * Math.sin(TAU * 2 * ph) + 0.18 * (((ph % 1) * 2) - 1)) * env * 0.34; });
+  const lead = (t, f, len, pan) => put(t, len, pan, (tt, u) => { const env = Math.min(1, tt / 0.004) * Math.exp(-tt * 7) * (u > 0.8 ? (1 - u) / 0.2 : 1); return (tri(tt * f) + 0.6 * tri(tt * f * 1.004) + 0.3 * Math.sin(TAU * 2 * tt * f)) * env * 0.16; });
+  const pad = (t, fs, len) => fs.forEach(f => put(t, len, 0, (tt, u) => Math.sin(TAU * f * tt) * Math.min(1, tt / 0.4) * (u > 0.8 ? (1 - u) / 0.2 : 1) * 0.045));
+  const ROOT = [55, 43.654, 65.406, 48.999];
+  const CH = [[220, 261.63, 329.63], [174.61, 220, 261.63], [261.63, 329.63, 392], [196, 246.94, 293.66]];
+  const ARP1 = [0, 1, 2, 1], ARP2 = [0, 1, 2, 1, 2, 1, 0, 1];
+  for (let bar = 0; bar < DEMO.bars; bar++) {
+    const t0 = bar * 4 * beat, ci = bar % 4, sec = bar < 2 ? -1 : bar < 8 ? 0 : bar < 16 ? 1 : bar < 24 ? 2 : 3;
+    pad(t0, CH[ci], 4 * beat);
+    const body = bar >= 2 && bar < 31;
+    for (let b = 0; b < 4; b++) {
+      const tb = t0 + b * beat;
+      if (body) { kick(tb); if (b === 1 || b === 3) snare(tb); }
+      if (bar >= 1 && bar < 31) {
+        hat(tb + beat / 2, b === 3 && bar % 4 === 3, 0.25 * (b % 2 ? 1 : -1), 1);
+        if (sec >= 2) { hat(tb + beat / 4, false, -0.3, 0.6); hat(tb + beat * 3 / 4, false, 0.3, 0.6); }
+      }
+    }
+    if (body) {
+      for (let i = 0; i < 8; i++) bass(t0 + i * beat / 2, ROOT[ci] * ((i === 2 || i === 6) ? 2 : 1), beat / 2 * 0.92);
+      if (sec >= 1) {
+        const steps = sec >= 2 ? 16 : 8, dt = sec >= 2 ? beat / 4 : beat / 2, pat = sec >= 2 ? ARP2 : ARP1;
+        for (let i = 0; i < steps; i++) lead(t0 + i * dt, CH[ci][pat[i % pat.length]] * 2, dt * 0.9, (i % 2 ? 0.3 : -0.3));
+      }
+    }
+    if (bar === 31) { kick(t0); bass(t0, ROOT[ci], beat * 3); CH[ci].forEach(f => lead(t0, f * 2, beat * 3, 0)); }
+  }
+  for (let i = 0; i < L.length; i++) { L[i] = Math.tanh(L[i] * 0.9); R[i] = Math.tanh(R[i] * 0.9); }
+  return buf;
+}
+let demoBuf = null;
+function getDemo() { audio(); if (!demoBuf) demoBuf = makeDemoAudio(AC); return demoBuf; }
+
+function genChart(keys, diff, seed) {
+  const rnd = mulberry32(seed), beatMs = 60000 / DEMO.bpm, stepMs = beatMs / 4, notes = [];
+  const busy = new Array(keys).fill(-1); let prev = Math.floor(keys / 2), prev2 = -1;
+  function pick(t) {
+    let bestL = -1, bestS = 1e9;
+    for (let l = 0; l < keys; l++) {
+      if (busy[l] > t - 1 || l === prev) continue;
+      const s = Math.abs(l - prev) + rnd() * 2.5 + (l === prev2 ? 1.5 : 0);
+      if (s < bestS) { bestS = s; bestL = l; }
+    }
+    return bestL;
+  }
+  function add(t, hold) {
+    const l = pick(t); if (l < 0) return -1;
+    const n = { t: Math.round(t), lane: l };
+    if (hold) { n.end = Math.round(t + hold); busy[l] = n.end + stepMs; } else busy[l] = t;
+    notes.push(n); prev2 = prev; prev = l; return l;
+  }
+  const P = diff === 0 ? [[.85, 0, 0], [1, .45, 0], [1, .7, 0], [1, .8, 0]] : [[1, .35, 0], [1, .9, 0], [1, 1, .35], [1, 1, .5]];
+  for (let bar = 2; bar < 32; bar++) {
+    const sec = bar < 8 ? 0 : bar < 16 ? 1 : bar < 24 ? 2 : 3;
+    for (let st = 0; st < 16; st++) {
+      const t = (bar * 16 + st) * stepMs, beat = st >> 2, sub = st & 3;
+      if (bar === 31) { if (st === 0) { add(t, 0); add(t, 0); } break; }
+      const holding = busy.some(b => b > t), k = sub === 0 ? 0 : sub === 2 ? 1 : 2;
+      let p = P[sec][k]; if (holding) p *= k === 2 ? 0 : 0.6;
+      if (sub === 0 && beat === 0 && sec >= 2 && bar % 2 === 0 && rnd() < (diff === 0 ? 0.5 : 0.6) && !holding) { add(t, beatMs * (rnd() < 0.5 ? 1 : 2)); continue; }
+      if (rnd() < p) { add(t, 0); if (sub === 0 && beat === 0 && sec >= 1 && rnd() < (diff === 0 ? 0.25 : 0.5)) add(t, 0); }
+    }
+  }
+  notes.sort((a, b) => a.t - b.t || a.lane - b.lane);
+  return notes;
+}
+const mkDemo = (id, version, keys, diff, seed) => { const notes = genChart(keys, diff, seed);
+  return { id, title: 'Neon Pulse (데모)', artist: '자동 합성 · 오리지널', version, keys, notes, bpm: DEMO.bpm, level: computeLevel(notes), pid: null, load: async () => getDemo() }; };
+const demoCharts = [mkDemo('demo-4e', 'EASY', 4, 0, 101), mkDemo('demo-4n', 'NORMAL', 4, 1, 202), mkDemo('demo-6n', 'NORMAL', 6, 1, 303)];
+let userCharts = [];
+
+/* ---- 곡(그룹) 목록 ---- */
+function buildGroups() {
+  const map = new Map();
+  for (const c of [...demoCharts, ...userCharts]) {
+    const gid = (c.pid || 'demo') + '|' + c.title;
+    if (!map.has(gid)) map.set(gid, { gid, pid: c.pid, title: c.title, artist: c.artist, bpm: c.bpm, charts: [], hue: 0 });
+    map.get(gid).charts.push(c);
+  }
+  const arr = [...map.values()];
+  for (const g of arr) { let hs = 0; for (const ch of g.title) hs = (hs * 31 + ch.charCodeAt(0)) % 360; g.hue = g.pid ? hs : 330; if (!g.bpm) g.bpm = g.charts.find(c => c.bpm)?.bpm || 0; }
+  return arr;
+}

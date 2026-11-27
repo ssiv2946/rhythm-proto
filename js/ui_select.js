@@ -1,0 +1,277 @@
+'use strict';
+/* ===== 곡 선택 / 결과 화면 / 시스템 OPTION / 채보 불러오기 ===== */
+
+const SEL = { gi: 0, K: null, ci: 0, delArm: '', groups: [] };
+const GRADE_COL = { S: '#ffe066', A: '#ff9ad1', B: '#7fd6ff', C: '#a6f0a0', D: '#b9b5c8' };
+const BUCKET_COL = ['#ffe066', '#ffcf4d', '#ffbd47', '#ffa64d', '#ff9460', '#ff8174', '#ff6f8a', '#f95ca0', '#f04aa8', '#d63fb8', '#b83cc4', '#ff3b4f'];
+
+/* ---------- 곡 목록 ---------- */
+function refreshGroups(keepGid) {
+  const old = keepGid || (SEL.groups[SEL.gi] && SEL.groups[SEL.gi].gid);
+  SEL.groups = buildGroups();
+  const i = SEL.groups.findIndex(g => g.gid === old);
+  SEL.gi = i >= 0 ? i : clamp(SEL.gi, 0, Math.max(0, SEL.groups.length - 1));
+}
+function curGroup() { return SEL.groups[SEL.gi]; }
+function groupKeys(g) { return [...new Set(g.charts.map(c => c.keys))].sort((a, b) => a - b); }
+function diffsOf(g, K) { return g.charts.filter(c => c.keys === K).sort((a, b) => a.level - b.level); }
+function curChart() {
+  const g = curGroup(); if (!g) return null;
+  const ks = groupKeys(g); if (!ks.includes(SEL.K)) SEL.K = ks.includes(4) ? 4 : ks[0];
+  const ds = diffsOf(g, SEL.K); SEL.ci = clamp(SEL.ci, 0, ds.length - 1); return ds[SEL.ci];
+}
+const gradeOfRate = r => r >= 98 ? 'S' : r >= 90 ? 'A' : r >= 80 ? 'B' : r >= 70 ? 'C' : 'D';
+const fmtRate = r => r.toFixed(2) + '%';
+const fmtScore = s => String(Math.round(s)).padStart(6, '0');
+
+function showSelect() {
+  show('#result', false); show('#game', false); show('#select');
+  refreshGroups(); renderSelect();
+}
+
+function renderSelect() {
+  const root = $('#select'), keep = $('.song-list', root) ? $('.song-list', root).scrollTop : 0;
+  root.innerHTML = '';
+  const g = curGroup(), ch = curChart();
+  root.style.setProperty('--h', g ? g.hue : 330);
+
+  /* 상단 바 */
+  const top = h('header', { class: 'sel-top' },
+    h('div', { class: 'brand' }, h('b', null, 'RHYTHM'), h('span', null, 'PROTO v2')),
+    h('div', { class: 'top-btns' },
+      h('button', { class: 'tb', onclick: () => $('#file').click() }, h('i', null, '＋'), '채보 불러오기'),
+      h('button', { class: 'tb', onclick: () => openGP('play', null, 'select') }, h('i', null, '⚙'), '플레이 설정', h('kbd', null, 'F1')),
+      h('button', { class: 'tb', onclick: openRecords }, h('i', null, '★'), '내 기록'),
+      h('button', { class: 'tb', onclick: openOption }, h('i', null, '☰'), 'OPTION'),
+      accountBtn()));
+
+  /* 곡 리스트 */
+  const list = h('div', { class: 'song-list' });
+  SEL.groups.forEach((s, i) => {
+    const on = i === SEL.gi, isUser = !!s.pid;
+    const ks = groupKeys(s);
+    const best = s.charts.reduce((m, c) => Math.max(m, (BEST[c.id] || {}).score || 0), 0);
+    list.append(h('div', { class: 'song' + (on ? ' on' : ''), style: { '--sh': s.hue }, onclick: () => { if (on) return startSelected(); SEL.gi = i; SEL.ci = 0; SEL.delArm = ''; renderSelect(); } },
+      h('div', { class: 'jk' }, h('span', null, s.title.slice(0, 1).toUpperCase())),
+      h('div', { class: 'si' }, h('b', null, s.title), h('span', null, s.artist || '—'),
+        h('div', { class: 'kb' }, ks.map(k => h('em', null, k + 'K')), best ? h('u', null, fmtScore(best)) : null)),
+      isUser ? h('button', { class: 'del' + (SEL.delArm === s.gid ? ' arm' : ''), title: '삭제', onclick: e => { e.stopPropagation(); deleteGroup(s); } }, SEL.delArm === s.gid ? '삭제?' : '✕') : null));
+  });
+  if (!SEL.groups.length) list.append(h('div', { class: 'empty' }, '곡이 없어요'));
+  const imp = h('div', { class: 'song add', onclick: () => $('#file').click() }, h('div', { class: 'jk plus' }, h('span', null, '＋')), h('div', { class: 'si' }, h('b', null, '내 .osz 불러오기'), h('span', null, '파일은 이 기기에서만 사용돼요')));
+  list.append(imp);
+
+  /* 상세 */
+  const det = h('div', { class: 'detail-pane' });
+  if (g && ch) {
+    const ks = groupKeys(g), ds = diffsOf(g, SEL.K), b = BEST[ch.id];
+    det.append(
+      h('div', { class: 'jacket' }, h('span', null, g.title.slice(0, 1).toUpperCase()), h('i', { class: 'bpm' }, g.bpm ? 'BPM ' + Math.round(g.bpm) : '')),
+      h('div', { class: 'meta' }, h('h1', null, g.title), h('p', null, g.artist || '—')),
+      h('div', { class: 'ktabs2' }, ks.map(k => h('button', { class: 'kt' + (k === SEL.K ? ' on' : ''), onclick: () => { SEL.K = k; SEL.ci = 0; renderSelect(); } }, k + 'K'))),
+      h('div', { class: 'diffs' }, ds.map((d, i) => h('button', { class: 'df' + (i === SEL.ci ? ' on' : ''), onclick: () => { SEL.ci = i; renderSelect(); } }, h('small', null, d.version), h('b', null, 'Lv.' + d.level), h('i', null, d.notes.length + ' notes')))),
+      h('div', { class: 'best' + (b ? '' : ' none') },
+        b ? [h('div', { class: 'bg', style: { color: GRADE_COL[b.grade] } }, b.grade), h('div', { class: 'bs' }, h('b', null, fmtScore(b.score)), h('span', null, fmtRate(b.rate) + ' · MAX COMBO ' + b.combo + (b.perfect ? ' · PERFECT' : b.full ? ' · FULL COMBO' : '')))]
+          : h('span', null, '아직 기록이 없어요')),
+      h('div', { class: 'quick' },
+        h('button', { class: 'qc', onclick: () => openGP('play', 'option', 'select') }, h('small', null, 'SPEED'), h('b', null, S.speed.toFixed(1))),
+        h('button', { class: 'qc', onclick: () => openGP('play', 'option', 'select') }, h('small', null, 'RANDOM'), h('b', null, NAME_RANDOM[S.random])),
+        h('button', { class: 'qc', onclick: () => openGP('play', 'option', 'select') }, h('small', null, 'FADER'), h('b', null, NAME_FADER[S.fader])),
+        h('button', { class: 'qc', onclick: () => openGP('play', 'sync', 'select') }, h('small', null, 'SYNC'), h('b', null, (S.offset > 0 ? '+' : '') + S.offset))),
+      h('button', { class: 'start', onclick: startSelected }, 'START', h('small', null, 'Enter')));
+  } else det.append(h('div', { class: 'empty' }, '곡을 불러와 주세요'));
+
+  const foot = h('footer', { class: 'sel-foot' }, h('span', null, '↑↓ 곡'), h('span', null, '←→ 난이도'), h('span', null, 'Tab 키 모드'), h('span', null, 'Enter 시작'), h('span', null, 'F1~F7 설정'), h('em', null, '플레이 ' + STATS.plays + '회'));
+  root.append(top, h('main', { class: 'sel-main' }, list, det), foot);
+  const nl = $('.song-list', root); nl.scrollTop = keep;
+  const on = $('.song.on', nl); if (on) on.scrollIntoView({ block: 'nearest' });
+}
+
+function startSelected() { const ch = curChart(); if (ch) startSong(ch); }
+
+async function deleteGroup(s) {
+  if (SEL.delArm !== s.gid) { SEL.delArm = s.gid; renderSelect(); setTimeout(() => { if (SEL.delArm === s.gid) { SEL.delArm = ''; if (isShown('#select')) renderSelect(); } }, 2500); return; }
+  SEL.delArm = ''; await dbDel(s.pid);
+  userCharts = userCharts.filter(c => c.pid !== s.pid);
+  refreshGroups(); renderSelect(); toast('"' + s.title + '"을(를) 지웠어요');
+}
+
+/* ---------- 키보드 (선택 화면) ---------- */
+window.addEventListener('keydown', e => {
+  if (G || !isShown('#select') || isShown('#gp') || isShown('#opt') || isShown('#rec') || isShown('#ovCal') || isShown('#ovLoad')) return;
+  const fi = MAINS.findIndex(x => x.f === e.code);
+  if (fi >= 0) { e.preventDefault(); if (!MAINS[fi].off) openGP(MAINS[fi].id, null, 'select'); return; }
+  const n = SEL.groups.length; if (!n) return;
+  if (e.code === 'ArrowDown') { e.preventDefault(); SEL.gi = (SEL.gi + 1) % n; SEL.ci = 0; renderSelect(); }
+  else if (e.code === 'ArrowUp') { e.preventDefault(); SEL.gi = (SEL.gi - 1 + n) % n; SEL.ci = 0; renderSelect(); }
+  else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') { e.preventDefault(); const ds = diffsOf(curGroup(), SEL.K); SEL.ci = clamp(SEL.ci + (e.code === 'ArrowRight' ? 1 : -1), 0, ds.length - 1); renderSelect(); }
+  else if (e.code === 'Tab') { e.preventDefault(); const ks = groupKeys(curGroup()); SEL.K = ks[(ks.indexOf(SEL.K) + 1) % ks.length]; SEL.ci = 0; renderSelect(); }
+  else if (e.code === 'Enter') { e.preventDefault(); startSelected(); }
+});
+
+/* ---------- 결과 화면 ---------- */
+function onGameFinish(res) {
+  const ch = res.chart; let isNew = false;
+  const prev = BEST[ch.id];
+  STATS.plays++;
+  const meta = { key: chartKey(ch), title: ch.title, artist: ch.artist || '', version: ch.version, keys: ch.keys, level: ch.level, at: Date.now() };
+  if (!prev || res.score > prev.score) { BEST[ch.id] = Object.assign({ plays: ((prev && prev.plays) || 0) + 1 }, meta, { score: res.score, rate: res.rate, grade: res.grade, combo: res.maxCombo, perfect: res.perfect, full: res.full }); isNew = true; }
+  else prev.plays = (prev.plays || 0) + 1;
+  saveBest();
+  cloudSaveResult(res, isNew);
+  renderResult(res, isNew, prev);
+}
+function onGameExit() { showSelect(); }
+function onGPClose() { if (isShown('#select')) renderSelect(); }
+
+function renderResult(res, isNew, prev) {
+  const ch = res.chart, root = $('#result'), col = GRADE_COL[res.grade];
+  const hue = (SEL.groups[SEL.gi] && SEL.groups[SEL.gi].hue) || 330;
+  root.style.setProperty('--h', hue); root.style.setProperty('--gc', col);
+  root.innerHTML = '';
+  const maxC = Math.max(1, ...res.counts);
+  const rows = h('div', { class: 'jrows' });
+  res.counts.forEach((n, i) => rows.append(h('div', { class: 'jr' }, h('span', { class: 'jl' }, BUCKETS[i]), h('div', { class: 'jb' }, h('i', { style: { width: (n / maxC * 100) + '%', background: BUCKET_COL[i] } })), h('b', null, String(n)))));
+  const ring = h('div', { class: 'ring' }, h('div', { class: 'ring-in' }, h('div', { class: 'rg', style: { color: col } }, res.grade), h('div', { class: 'rr', id: 'resRate' }, '0.00%')));
+  const badges = h('div', { class: 'badges' },
+    res.perfect ? h('span', { class: 'bd gold' }, 'ALL 100%') : res.full ? h('span', { class: 'bd' }, 'FULL COMBO') : null,
+    isNew ? h('span', { class: 'bd new' }, 'NEW RECORD') : null);
+  root.append(
+    h('div', { class: 'res-card' },
+      h('div', { class: 'res-l' },
+        h('div', { class: 'jacket sm' }, h('span', null, ch.title.slice(0, 1).toUpperCase())),
+        h('h2', null, ch.title), h('p', null, (ch.artist || '—')),
+        h('div', { class: 'chips' }, h('em', null, ch.keys + 'K'), h('em', null, ch.version), h('em', null, 'Lv.' + ch.level)),
+        h('div', { class: 'chips s' }, h('em', null, 'SPEED ' + res.speed.toFixed(1)), h('em', null, NAME_RANDOM[res.random]), h('em', null, res.fps + ' FPS 판정'))),
+      h('div', { class: 'res-m' }, ring, h('div', { class: 'score' }, h('small', null, 'SCORE'), h('b', { id: 'resScore' }, '000000')), badges,
+        h('div', { class: 'combo' }, h('small', null, 'MAX COMBO'), h('b', null, String(res.maxCombo)), h('span', null, '/ ' + res.total)),
+        prev && !isNew ? h('div', { class: 'prevb' }, 'BEST ' + fmtScore(prev.score)) : null),
+      h('div', { class: 'res-r' }, h('div', { class: 'jh' }, 'JUDGEMENT'), rows, h('div', { class: 'brk' }, h('span', null, 'BREAK'), h('b', null, String(res.brk))))),
+    h('div', { class: 'res-btns' },
+      h('button', { class: 'btn', onclick: showSelect }, '곡 선택'),
+      h('button', { class: 'btn pri', onclick: () => startSong(ch) }, '다시하기')));
+  show('#result');
+  const t0 = performance.now(), dur = 1300, ringEl = $('.ring', root);
+  (function step(now) {
+    if (!isShown('#result')) return;
+    const k = clamp((now - t0) / dur, 0, 1), e = 1 - Math.pow(1 - k, 3);
+    ringEl.style.setProperty('--p', (res.rate * e).toFixed(2));
+    $('#resRate', root).textContent = fmtRate(res.rate * e); $('#resScore', root).textContent = fmtScore(res.score * e);
+    if (k < 1) requestAnimationFrame(step);
+  })(t0);
+}
+window.addEventListener('keydown', e => {
+  if (G || !isShown('#result')) return;
+  if (e.code === 'Enter') { e.preventDefault(); const r = $('.res-btns .pri'); if (r) r.click(); }
+  else if (e.code === 'Escape') { e.preventDefault(); showSelect(); }
+});
+
+/* ---------- 시스템 OPTION ---------- */
+function openOption() { opt.i = 0; show('#opt'); renderOption(); }
+function closeOption() { show('#opt', false); gpCapture = null; }
+function renderOption() {
+  const root = $('#opt'); root.innerHTML = '';
+  const secs = [['display', 'DISPLAY', '화면'], ['sound', 'SOUND', '소리']];
+  const body = h('div', { class: 'opt-body', id: 'optc' });
+  for (const [id, en, ko] of secs) {
+    body.append(h('div', { class: 'opt-sec', id: 'opt-' + id }, h('b', null, en), h('span', null, ko)));
+    SYS_ROWS.filter(r => r.sec === id).forEach(r => body.append(makeRow(r, true)));
+  }
+  const tabs = h('nav', { class: 'opt-tabs' }, secs.map(([id, en]) => h('button', { class: 'ot', onclick: () => { const s = $('#opt-' + id); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, en)));
+  root.append(h('div', { class: 'opt-panel' },
+    h('header', { class: 'opt-head' }, h('div', { class: 'gp-title' }, h('span', { class: 'gi' }, '☰'), 'OPTION'), tabs, h('button', { class: 'gp-exit', onclick: closeOption }, h('kbd', null, 'ESC'), ' EXIT')),
+    body,
+    h('footer', { class: 'gp-foot' }, h('div', { class: 'hints' }, h('kbd', null, '▲'), h('kbd', null, '▼'), '항목 이동', h('i', null, '|'), h('kbd', null, '◀'), h('kbd', null, '▶'), '값 변경', h('i', null, '|'), h('kbd', null, 'TAB'), '구역 이동'), h('button', { class: 'gp-ok', onclick: closeOption }, '✓ 확인'))));
+  const nav = $$('.row[data-nav]', body);
+  nav.forEach((el, k) => el.addEventListener('click', () => { opt.i = k; markSel(nav, k); }));
+  markSel(nav, opt.i);
+}
+
+/* ---------- 채보 불러오기 / 저장 ---------- */
+function registerUser(pid, charts) {
+  let skipped = 0;
+  for (const c of charts) {
+    if (c.keys < 4 || c.keys > 8) { skipped++; continue; }
+    c.pid = pid; c.id = pid + '|' + c.version + '|' + c.keys;
+    userCharts.push(c);
+  }
+  return skipped;
+}
+async function importFiles(files) {
+  files = Array.from(files || []); if (!files.length) return;
+  show('#ovLoad'); $('#ovLoad .box').textContent = '채보를 읽는 중…';
+  let added = 0, skipped = 0, firstGid = '';
+  const batches = [];
+  const loose = files.filter(f => !/\.(osz|zip)$/i.test(f.name));
+  files.filter(f => /\.(osz|zip)$/i.test(f.name)).forEach(f => batches.push([f]));
+  if (loose.length) batches.push(loose);
+  try {
+    for (const b of batches) {
+      const pid = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      const bufs = await Promise.all(b.map(async f => ({ name: f.name, buf: await f.arrayBuffer() })));
+      const charts = await parseFiles(bufs.map(x => new File([x.buf], x.name)));
+      if (!charts.length) continue;
+      skipped += registerUser(pid, charts);
+      const mine = userCharts.filter(c => c.pid === pid); if (!mine.length) continue;
+      added += mine.length; if (!firstGid) firstGid = pid + '|' + mine[0].title;
+      await dbPut({ id: pid, files: bufs });
+    }
+  } catch (e) { toast('불러오기에 실패했어요: ' + (e && e.message ? e.message : e)); }
+  show('#ovLoad', false); $('#ovLoad .box').textContent = '불러오는 중…';
+  if (added) { refreshGroups(firstGid); SEL.ci = 0; SEL.K = null; renderSelect(); toast(added + '개 채보를 불러왔어요' + (skipped ? ' (4~8키 외 ' + skipped + '개 제외)' : '')); }
+  else toast('쓸 수 있는 채보를 찾지 못했어요 (.osz 또는 mania .osu + 음원)');
+}
+async function loadUserCharts() {
+  const recs = await dbAll();
+  for (const r of recs) {
+    try {
+      const files = (r.files || (r.buf ? [{ name: r.name, buf: r.buf }] : [])).map(x => new File([x.buf], x.name));
+      const charts = await parseFiles(files);
+      registerUser(r.id, charts);
+    } catch (e) { /* 깨진 항목은 건너뜀 */ }
+  }
+  if (isShown('#select')) { refreshGroups(); renderSelect(); }
+}
+
+/* ---------- 계정 / 내 기록 ---------- */
+function accountBtn() {
+  if (!CLOUD.on) return null;
+  if (!CLOUD.user) return h('button', { class: 'tb login', onclick: cloudLogin }, h('i', null, 'G'), 'Google 로그인');
+  const nm = CLOUD.user.displayName || CLOUD.user.email || '내 계정';
+  return h('button', { class: 'tb login on', title: '로그아웃', onclick: cloudLogout }, h('i', null, nm.slice(0, 1).toUpperCase()), nm.length > 10 ? nm.slice(0, 10) + '…' : nm);
+}
+function onAuthChanged() {
+  if (isShown('#select')) renderSelect();
+  if (isShown('#rec')) renderRecords();
+}
+function openRecords() { show('#rec'); renderRecords(); }
+function closeRecords() { show('#rec', false); }
+function recordList() {
+  const src = CLOUD.user ? Object.values(CLOUD.records) : Object.values(BEST);
+  return src.filter(r => r && r.title).sort((a, b) => (b.at || 0) - (a.at || 0));
+}
+function fmtDate(t) { if (!t) return ''; const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function renderRecords() {
+  const root = $('#rec'); root.innerHTML = '';
+  const list = recordList(), plays = list.reduce((s, r) => s + (r.plays || 1), 0), avg = list.length ? list.reduce((s, r) => s + (r.rate || 0), 0) / list.length : 0;
+  const sCount = list.filter(r => r.grade === 'S').length, ap = list.filter(r => r.perfect).length;
+  const who = CLOUD.user ? (CLOUD.user.displayName || CLOUD.user.email) : null;
+  const stat = (k, v) => h('div', { class: 'rs' }, h('small', null, k), h('b', null, v));
+  const rows = h('div', { class: 'rlist' });
+  list.forEach(r => rows.append(h('div', { class: 'rrow' },
+    h('div', { class: 'rg2', style: { color: GRADE_COL[r.grade] || '#fff' } }, r.grade || '-'),
+    h('div', { class: 'rt' }, h('b', null, r.title), h('span', null, (r.keys || '?') + 'K · ' + (r.version || '') + (r.level ? ' · Lv.' + r.level : ''))),
+    h('div', { class: 'rn' }, h('b', null, fmtScore(r.score || 0)), h('span', null, fmtRate(r.rate || 0) + ' · COMBO ' + (r.combo || 0) + (r.perfect ? ' · ALL 100%' : r.full ? ' · FC' : ''))),
+    h('div', { class: 'rp' }, h('span', null, (r.plays || 1) + '회'), h('small', null, fmtDate(r.at))))));
+  if (!list.length) rows.append(h('div', { class: 'empty' }, '아직 기록이 없어요. 곡을 플레이해 보세요!'));
+  const banner = CLOUD.on
+    ? (CLOUD.user ? h('div', { class: 'rbn ok' }, '☁ ' + who + ' 계정에 동기화 중이에요. 다른 기기에서도 같은 기록이 보여요.', h('button', { class: 'btn', onclick: cloudLogout }, '로그아웃'))
+      : h('div', { class: 'rbn' }, '지금은 이 기기에만 저장돼요. 로그인하면 기기를 바꿔도 기록이 이어져요.', h('button', { class: 'btn pri', onclick: cloudLogin }, 'Google 로그인')))
+    : h('div', { class: 'rbn' }, '이 기기에만 저장되는 기록이에요. (로그인 기능은 아직 설정되지 않았어요)');
+  root.append(h('div', { class: 'opt-panel rec-panel' },
+    h('header', { class: 'opt-head' }, h('div', { class: 'gp-title' }, h('span', { class: 'gi' }, '★'), '내 기록'), h('div', { style: { flex: 1 } }), h('button', { class: 'gp-exit', onclick: closeRecords }, h('kbd', null, 'ESC'), ' EXIT')),
+    h('div', { class: 'opt-body' }, banner,
+      h('div', { class: 'rstats' }, stat('플레이한 곡', String(list.length)), stat('총 플레이', String(plays)), stat('평균 정확도', fmtRate(avg)), stat('S 랭크', String(sCount)), stat('ALL 100%', String(ap))),
+      rows)));
+}
+window.addEventListener('keydown', e => { if (!G && isShown('#rec') && e.code === 'Escape') { e.preventDefault(); closeRecords(); } });
