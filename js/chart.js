@@ -57,7 +57,7 @@ function parseOsu(text) {
   notes.sort((a, b) => a.t - b.t || a.lane - b.lane);
   let bpm = 0;
   for (const l of tps) { const p = l.split(','); const bl = parseFloat(p[1]); if (bl > 0 && (p[6] === undefined || p[6].trim() === '1')) { bpm = Math.round(60000 / bl); break; } }
-  return { keys, notes, bpm, audio: g.AudioFilename || '',
+  return { keys, notes, bpm, audio: g.AudioFilename || '', preview: parseInt(g.PreviewTime, 10) || 0,
     title: m.TitleUnicode || m.Title || '(제목 없음)', artist: m.ArtistUnicode || m.Artist || '', version: m.Version || '' };
 }
 
@@ -84,7 +84,7 @@ async function parseFiles(files) {
     const a = pool.find(q => q.name.toLowerCase() === c.audio.toLowerCase());
     if (!a) continue;
     out.push({
-      title: c.title, artist: c.artist, version: c.version, keys: c.keys, notes: c.notes, bpm: c.bpm, level: computeLevel(c.notes),
+      title: c.title, artist: c.artist, version: c.version, preview: c.preview, keys: c.keys, notes: c.notes, bpm: c.bpm, level: computeLevel(c.notes),
       load: () => { if (!bufCache.has(a)) bufCache.set(a, a.read().then(decode)); return bufCache.get(a); }
     });
   }

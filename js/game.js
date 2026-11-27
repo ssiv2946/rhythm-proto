@@ -55,6 +55,7 @@ function applyRandom(chart) {
 
 /* ---------- 시작 / 종료 ---------- */
 async function startSong(chart) {
+  previewStop(true);
   show('#ovLoad'); await new Promise(r => setTimeout(r, 30));
   let buf;
   try { audio(); buf = await chart.load(); }
@@ -147,7 +148,7 @@ function changeSpeed(v) { S.speed = clamp(r1(v), 1, 10); saveS(); if (G) G.speed
 window.addEventListener('keydown', e => {
   if (!G) return;
   const code = e.code, f = S.fn;
-  if (G.paused && isShown('#ovPause')) { pzKey(e); return; }
+  if (G.paused && isShown('#ovPause')) { e.stopImmediatePropagation(); pzKey(e); return; }
   if (code === 'Escape') { if (!G.paused && !G.ended) pauseGame(); return; }
   if (code === 'Digit1' || code === 'Numpad1' || code === 'Digit2' || code === 'Numpad2') {
     if (!(G.keymap && G.keymap.includes(code))) { e.preventDefault(); changeSpeed(S.speed + (code.endsWith('1') ? -0.1 : 0.1)); return; }

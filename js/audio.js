@@ -22,6 +22,7 @@ function applyVolumes() {
 /* 사운드 버퍼 설정 변경 시 컨텍스트를 새로 만든다 (게임 중이 아닐 때만) */
 function resetAudio() {
   if (typeof G !== 'undefined' && G) return false;
+  if (typeof previewStop === 'function') previewStop(true);
   if (AC) { try { AC.close(); } catch (e) {} }
   AC = master = bgmBus = hitBus = null;
   if (typeof demoBuf !== 'undefined') demoBuf = null;

@@ -205,3 +205,12 @@ input.vert::-webkit-slider-thumb{margin-left:-6px}
 .pz-tip{font:600 11px system-ui;opacity:.55;letter-spacing:.04em;padding-left:4px}
 @media (max-height:420px){.pz-wrap{gap:8px}.pz-it{min-height:38px}.pz-row{min-height:36px}.pz-title{font-size:24px}.pz-tip{display:none}}
 @media (pointer:coarse){.pz-tip{display:none}}
+
+/* 미리듣기 */
+.tb.pvb.on{border-color:rgba(255,255,255,.4)}.tb.pvb:not(.on){opacity:.6}
+.jacket{position:relative}
+.jacket .eq{position:absolute;right:8px;bottom:8px;display:none;align-items:flex-end;gap:3px;height:20px;padding:4px 6px;border-radius:6px;background:rgba(0,0,0,.45)}
+#select.pv .jacket .eq{display:flex}
+.jacket .eq s{width:3px;height:100%;background:#fff;border-radius:1px;transform-origin:bottom;animation:eqb .8s ease-in-out infinite alternate}
+.jacket .eq s:nth-child(2){animation-delay:-.3s;animation-duration:.6s}.jacket .eq s:nth-child(3){animation-delay:-.5s;animation-duration:.9s}.jacket .eq s:nth-child(4){animation-delay:-.2s;animation-duration:.7s}
+@keyframes eqb{from{transform:scaleY(.2)}to{transform:scaleY(1)}}

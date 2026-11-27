@@ -144,6 +144,7 @@ const SYS_ROWS = [
   { id: 'showFps', sec: 'display', t: 'FPS 표시', en: 'SHOW FPS', type: 'seg', key: 'showFps', opts: [[false, '끔'], [true, '켬']] },
   { id: 'lowLatency', sec: 'display', t: '저지연 모드', en: 'LOW LATENCY MODE', d: '입력 이벤트가 실제로 일어난 시각으로 판정해 입력 지연을 줄입니다.', type: 'seg', key: 'lowLatency', opts: [[false, '끔'], [true, '켬']] },
   { id: 'sysVol', sec: 'sound', t: '마스터 볼륨', en: 'MASTER VOLUME', type: 'slider', key: 'sysVol', min: 0, max: 100, step: 5, fmt: v => v + '%' },
+  { id: 'preview', sec: 'sound', t: '곡 미리듣기', en: 'SONG PREVIEW', d: '곡 선택 화면에서 곡을 고르면 대표 구간을 들려줍니다.', type: 'seg', key: 'preview', opts: [[false, '끔'], [true, '켬']] },
   { id: 'outDev', sec: 'sound', t: '사운드 출력 장치', en: 'OUTPUT DEVICE', d: '웹에서는 브라우저/OS가 정한 기본 출력 장치를 사용해요.', type: 'static', text: '🔈 기본 출력 장치' },
   { id: 'bufferMode', sec: 'sound', t: '사운드 버퍼', en: 'SOUND BUFFER', d: '값이 낮을수록 소리 지연이 짧아지지만 끊길 위험이 커져요.', type: 'cycle', key: 'bufferMode', opts: [['interactive', '매우 낮음'], ['balanced', '보통'], ['playback', '높음']], after: () => { if (!resetAudio()) toast('다음 곡 시작부터 적용돼요'); } }
 ];
@@ -282,6 +283,7 @@ function ctrlSlots() {
 /* ---------- 싱크 보정 ---------- */
 let calib = null;
 function runCalib(onDone) {
+  previewStop(true);
   audio();
   const ac = AC, base = ac.currentTime + 1.4, gap = 0.6, n = 12, clicks = [], taps = [];
   for (let i = 0; i < n; i++) {

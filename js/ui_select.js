@@ -41,6 +41,7 @@ function renderSelect() {
     h('div', { class: 'top-btns' },
       h('button', { class: 'tb', onclick: () => $('#file').click() }, h('i', null, '＋'), '채보 불러오기'),
       h('button', { class: 'tb', onclick: () => openGP('play', null, 'select') }, h('i', null, '⚙'), '플레이 설정', h('kbd', null, 'F1')),
+      h('button', { class: 'tb pvb' + (S.preview ? ' on' : ''), title: '곡 미리듣기', onclick: previewToggle }, h('i', null, '♪'), '미리듣기 ' + (S.preview ? 'ON' : 'OFF')),
       h('button', { class: 'tb', onclick: openRecords }, h('i', null, '★'), '내 기록'),
       h('button', { class: 'tb', onclick: openOption }, h('i', null, '☰'), 'OPTION'),
       accountBtn()));
@@ -66,7 +67,7 @@ function renderSelect() {
   if (g && ch) {
     const ks = groupKeys(g), ds = diffsOf(g, SEL.K), b = BEST[ch.id];
     det.append(
-      h('div', { class: 'jacket' }, h('span', null, g.title.slice(0, 1).toUpperCase()), h('i', { class: 'bpm' }, g.bpm ? 'BPM ' + Math.round(g.bpm) : '')),
+      h('div', { class: 'jacket' }, h('span', null, g.title.slice(0, 1).toUpperCase()), h('i', { class: 'bpm' }, g.bpm ? 'BPM ' + Math.round(g.bpm) : ''), h('div', { class: 'eq' }, h('s'), h('s'), h('s'), h('s'))),
       h('div', { class: 'meta' }, h('h1', null, g.title), h('p', null, g.artist || '—')),
       h('div', { class: 'ktabs2' }, ks.map(k => h('button', { class: 'kt' + (k === SEL.K ? ' on' : ''), onclick: () => { SEL.K = k; SEL.ci = 0; renderSelect(); } }, k + 'K'))),
       h('div', { class: 'diffs' }, ds.map((d, i) => h('button', { class: 'df' + (i === SEL.ci ? ' on' : ''), onclick: () => { SEL.ci = i; renderSelect(); } }, h('small', null, d.version), h('b', null, 'Lv.' + d.level), h('i', null, d.notes.length + ' notes')))),
@@ -85,6 +86,8 @@ function renderSelect() {
   root.append(top, h('main', { class: 'sel-main' }, list, det), foot);
   const nl = $('.song-list', root); nl.scrollTop = keep;
   const on = $('.song.on', nl); if (on) on.scrollIntoView({ block: 'nearest' });
+  root.classList.toggle('pv', PV.playing);
+  previewFor(g);
 }
 
 function startSelected() { const ch = curChart(); if (ch) startSong(ch); }
