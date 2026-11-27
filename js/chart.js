@@ -57,10 +57,17 @@ function parseOsu(text) {
   notes.sort((a, b) => a.t - b.t || a.lane - b.lane);
   let bpm = 0;
   for (const l of tps) { const p = l.split(','); const bl = parseFloat(p[1]); if (bl > 0 && (p[6] === undefined || p[6].trim() === '1')) { bpm = Math.round(60000 / bl); break; } }
-  return { keys, notes, bpm, audio: g.AudioFilename || '', preview: parseInt(g.PreviewTime, 10) || 0,
+  return { keys, notes, bpm, audio: g.AudioFilename || '', preview: parseInt(g.PreviewTime, 10) || 0, od: d.OverallDifficulty !== undefined ? parseFloat(d.OverallDifficulty) : NaN,
     title: m.TitleUnicode || m.Title || '(제목 없음)', artist: m.ArtistUnicode || m.Artist || '', version: m.Version || '' };
 }
 
+/* 파일에 적힌 난이도: 난이도 이름에 레벨(Lv.12 / ★12 등)이 있으면 그 값, 없으면 파일의 OD 값 */
+function fileLevel(c) {
+  const m = /(?:lv\.?|level|★|☆)\s*(\d+(?:\.\d+)?)/i.exec(c.version || '');
+  if (m) return { lvTxt: 'Lv.' + m[1], lvSort: parseFloat(m[1]) };
+  if (isFinite(c.od)) return { lvTxt: 'OD ' + (+c.od.toFixed(1)), lvSort: c.od };
+  return {};
+}
 function computeLevel(notes) {
   if (notes.length < 2) return 1;
   const dur = (notes[notes.length - 1].t - notes[0].t) / 1000;
@@ -84,7 +91,7 @@ async function parseFiles(files) {
     const a = pool.find(q => q.name.toLowerCase() === c.audio.toLowerCase());
     if (!a) continue;
     out.push({
-      title: c.title, artist: c.artist, version: c.version, preview: c.preview, keys: c.keys, notes: c.notes, bpm: c.bpm, level: computeLevel(c.notes),
+      title: c.title, artist: c.artist, version: c.version, preview: c.preview, ...fileLevel(c), keys: c.keys, notes: c.notes, bpm: c.bpm, level: computeLevel(c.notes),
       load: () => { if (!bufCache.has(a)) bufCache.set(a, a.read().then(decode)); return bufCache.get(a); }
     });
   }

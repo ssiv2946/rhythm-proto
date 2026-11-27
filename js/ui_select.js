@@ -14,7 +14,9 @@ function refreshGroups(keepGid) {
 }
 function curGroup() { return SEL.groups[SEL.gi]; }
 function groupKeys(g) { return [...new Set(g.charts.map(c => c.keys))].sort((a, b) => a - b); }
-function diffsOf(g, K) { return g.charts.filter(c => c.keys === K).sort((a, b) => a.level - b.level); }
+const lvKey = c => c.lvSort !== undefined ? c.lvSort : c.level;
+const lvTxt = c => c.lvTxt || 'Lv.' + c.level;
+function diffsOf(g, K) { return g.charts.filter(c => c.keys === K).sort((a, b) => lvKey(a) - lvKey(b)); }
 function curChart() {
   const g = curGroup(); if (!g) return null;
   const ks = groupKeys(g); if (!ks.includes(SEL.K)) SEL.K = ks.includes(4) ? 4 : ks[0];
@@ -70,7 +72,7 @@ function renderSelect() {
       h('div', { class: 'jacket' }, h('span', null, g.title.slice(0, 1).toUpperCase()), h('i', { class: 'bpm' }, g.bpm ? 'BPM ' + Math.round(g.bpm) : ''), h('div', { class: 'eq' }, h('s'), h('s'), h('s'), h('s'))),
       h('div', { class: 'meta' }, h('h1', null, g.title), h('p', null, g.artist || '—')),
       h('div', { class: 'ktabs2' }, ks.map(k => h('button', { class: 'kt' + (k === SEL.K ? ' on' : ''), onclick: () => { SEL.K = k; SEL.ci = 0; renderSelect(); } }, k + 'K'))),
-      h('div', { class: 'diffs' }, ds.map((d, i) => h('button', { class: 'df' + (i === SEL.ci ? ' on' : ''), onclick: () => { SEL.ci = i; renderSelect(); } }, h('small', null, d.version), h('b', null, 'Lv.' + d.level), h('i', null, d.notes.length + ' notes')))),
+      h('div', { class: 'diffs' }, ds.map((d, i) => h('button', { class: 'df' + (i === SEL.ci ? ' on' : ''), onclick: () => { SEL.ci = i; renderSelect(); } }, h('small', null, d.version), h('b', null, lvTxt(d)), h('i', null, d.notes.length + ' notes')))),
       h('div', { class: 'best' + (b ? '' : ' none') },
         b ? [h('div', { class: 'bg', style: { color: GRADE_COL[b.grade] } }, b.grade), h('div', { class: 'bs' }, h('b', null, fmtScore(b.score)), h('span', null, fmtRate(b.rate) + ' · MAX COMBO ' + b.combo + (b.perfect ? ' · PERFECT' : b.full ? ' · FULL COMBO' : '')))]
           : h('span', null, '아직 기록이 없어요')),
@@ -117,7 +119,7 @@ function onGameFinish(res) {
   const ch = res.chart; let isNew = false;
   const prev = BEST[ch.id];
   STATS.plays++;
-  const meta = { key: chartKey(ch), title: ch.title, artist: ch.artist || '', version: ch.version, keys: ch.keys, level: ch.level, at: Date.now() };
+  const meta = { key: chartKey(ch), title: ch.title, artist: ch.artist || '', version: ch.version, keys: ch.keys, level: ch.level, lvTxt: lvTxt(ch), at: Date.now() };
   if (!prev || res.score > prev.score) { BEST[ch.id] = Object.assign({ plays: ((prev && prev.plays) || 0) + 1 }, meta, { score: res.score, rate: res.rate, grade: res.grade, combo: res.maxCombo, perfect: res.perfect, full: res.full }); isNew = true; }
   else prev.plays = (prev.plays || 0) + 1;
   saveBest();
@@ -144,7 +146,7 @@ function renderResult(res, isNew, prev) {
       h('div', { class: 'res-l' },
         h('div', { class: 'jacket sm' }, h('span', null, ch.title.slice(0, 1).toUpperCase())),
         h('h2', null, ch.title), h('p', null, (ch.artist || '—')),
-        h('div', { class: 'chips' }, h('em', null, ch.keys + 'K'), h('em', null, ch.version), h('em', null, 'Lv.' + ch.level)),
+        h('div', { class: 'chips' }, h('em', null, ch.keys + 'K'), h('em', null, ch.version), h('em', null, lvTxt(ch))),
         h('div', { class: 'chips s' }, h('em', null, 'SPEED ' + res.speed.toFixed(1)), h('em', null, NAME_RANDOM[res.random]), h('em', null, res.fps + ' FPS 판정'))),
       h('div', { class: 'res-m' }, ring, h('div', { class: 'score' }, h('small', null, 'SCORE'), h('b', { id: 'resScore' }, '000000')), badges,
         h('div', { class: 'combo' }, h('small', null, 'MAX COMBO'), h('b', null, String(res.maxCombo)), h('span', null, '/ ' + res.total)),
@@ -263,7 +265,7 @@ function renderRecords() {
   const rows = h('div', { class: 'rlist' });
   list.forEach(r => rows.append(h('div', { class: 'rrow' },
     h('div', { class: 'rg2', style: { color: GRADE_COL[r.grade] || '#fff' } }, r.grade || '-'),
-    h('div', { class: 'rt' }, h('b', null, r.title), h('span', null, (r.keys || '?') + 'K · ' + (r.version || '') + (r.level ? ' · Lv.' + r.level : ''))),
+    h('div', { class: 'rt' }, h('b', null, r.title), h('span', null, (r.keys || '?') + 'K · ' + (r.version || '') + (r.lvTxt ? ' · ' + r.lvTxt : r.level ? ' · Lv.' + r.level : ''))),
     h('div', { class: 'rn' }, h('b', null, fmtScore(r.score || 0)), h('span', null, fmtRate(r.rate || 0) + ' · COMBO ' + (r.combo || 0) + (r.perfect ? ' · ALL 100%' : r.full ? ' · FC' : ''))),
     h('div', { class: 'rp' }, h('span', null, (r.plays || 1) + '회'), h('small', null, fmtDate(r.at))))));
   if (!list.length) rows.append(h('div', { class: 'empty' }, '아직 기록이 없어요. 곡을 플레이해 보세요!'));

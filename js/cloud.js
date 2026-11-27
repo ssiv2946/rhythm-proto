@@ -71,7 +71,7 @@ async function cloudPut(key, rec, plays) {
   const body = { updatedAt: fs.serverTimestamp() };
   if (plays) body.plays = fs.increment(plays);
   if (rec) Object.assign(body, { score: rec.score, rate: rec.rate, grade: rec.grade, combo: rec.combo, perfect: !!rec.perfect, full: !!rec.full,
-    title: rec.title, artist: rec.artist || '', version: rec.version, keys: rec.keys, level: rec.level, at: rec.at || Date.now() });
+    title: rec.title, artist: rec.artist || '', version: rec.version, keys: rec.keys, level: rec.level, lvTxt: rec.lvTxt || '', at: rec.at || Date.now() });
   await fs.setDoc(ref, body, { merge: true });
   const cur = CLOUD.records[key] || {};
   CLOUD.records[key] = Object.assign({}, cur, rec || {}, { plays: (cur.plays || 0) + (plays || 0) });
