@@ -16,6 +16,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+// 난이도 계산은 앱(js/chart.js)의 함수를 그대로 가져와 써서 앱과 값이 항상 같게 해요.
+const chartSrc = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'js', 'chart.js'), 'utf8');
+const lvSrc = chartSrc.slice(chartSrc.indexOf('function fileLevel'), chartSrc.indexOf('/* ---- 파일 → 채보 목록'));
+const lvCtx = { clamp: (v, a, b) => Math.min(b, Math.max(a, v)) };
+vm.runInNewContext(lvSrc + ';this.fileLevel=fileLevel;this.computeLevel=computeLevel;', lvCtx);
 
 //   .osz를 그대로 넣고 싶다면:  node tools/build-manifest.mjs charts --osz incoming
 //     incoming/ 안의 *.osz를 charts/<곡ID>/ 로 풀고(이미 풀린 곡은 건너뜀, --force면 다시 풂) manifest까지 만들어요.
@@ -61,6 +69,16 @@ if (oszDir && fs.existsSync(oszDir)) {
 const prev = new Map();
 try { for (const s of JSON.parse(fs.readFileSync(out, 'utf8'))) for (const c of s.charts || []) prev.set(s.id + '/' + c.osu, c); } catch {}
 
+function parseNotes(lines, keys) {
+  const notes = [];
+  for (const line of lines) {
+    const p = line.split(','); if (p.length < 4) continue;
+    const x = +p[0], t = Math.round(+p[2]), type = +p[3], lane = Math.min(keys - 1, Math.max(0, Math.floor(x * keys / 512)));
+    if (type & 128) { const end = parseInt((p[5] || '').split(':')[0], 10); notes.push(end > t + 80 ? { t, end, lane } : { t, lane }); }
+    else if (type & 1) notes.push({ t, lane });
+  }
+  return notes.sort((a, b) => a.t - b.t || a.lane - b.lane);
+}
 function parseOsu(text) {
   const sec = {}; let cur = '';
   for (const raw of text.split(/\r?\n/)) {
@@ -77,13 +95,13 @@ function parseOsu(text) {
   return {
     mode: +(G.Mode || 0), audio: G.AudioFilename || '', preview: Math.max(0, +(G.PreviewTime || 0)),
     title: M.TitleUnicode || M.Title || '', artist: M.ArtistUnicode || M.Artist || '', version: M.Version || '',
-    keys: Math.round(+(D.CircleSize || 0)), bpm, bg, noteCount: (sec.HitObjects || []).length,
+    keys: Math.round(+(D.CircleSize || 0)), bpm, bg, noteCount: (sec.HitObjects || []).length, notes: parseNotes(sec.HitObjects || [], Math.round(+(D.CircleSize || 0))),
   };
 }
 
 function levelFields(version, meta) {
   const v = meta && meta.levels && meta.levels[version];
-  if (v === undefined) return {};
+  if (v === undefined || v === null) return {};
   if (typeof v === 'number') return { level: v, lvTxt: 'Lv.' + v, lvSort: v };
   const m = /(\d+(?:\.\d+)?)/.exec(String(v));
   return { level: m ? Math.max(1, Math.round(+m[1])) : 1, lvTxt: String(v), lvSort: m ? +m[1] : 0 };
@@ -108,7 +126,9 @@ for (const d of fs.readdirSync(root, { withFileTypes: true }).filter(e => e.isDi
       keys: o.keys, bpm: o.bpm, preview: o.preview, noteCount: o.noteCount };
     const lv = levelFields(o.version, meta);
     const keep = ['level', 'lvTxt', 'lvSort'].some(k => old[k] !== undefined) ? { level: old.level, lvTxt: old.lvTxt, lvSort: old.lvSort } : {};
-    Object.assign(c, Object.keys(lv).length ? lv : keep);
+    if (Object.keys(lv).length) Object.assign(c, lv);
+    else if (keep.lvTxt !== undefined) Object.assign(c, keep);
+    else if (o.notes.length) Object.assign(c, lvCtx.fileLevel({ version: o.version, notes: o.notes, keys: o.keys }), { level: lvCtx.computeLevel(o.notes) });
     charts.push(c);
   }
   if (charts.length) { sets.push({ id: d, charts }); nCharts += charts.length; }

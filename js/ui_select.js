@@ -18,11 +18,19 @@ function paintImg(el, url) {
   if (!el) return;
   if (url) { el.style.backgroundImage = 'url("' + url + '")'; el.classList.add('hasimg'); }
 }
+function inView(e) {
+  const l = e.closest('.song-list'); if (!l) return true;
+  const r = e.getBoundingClientRect(), b = l.getBoundingClientRect(), m = 240;
+  return r.bottom > b.top - m && r.top < b.bottom + m && r.right > b.left - m && r.left < b.right + m;
+}
+let _imgT = 0;
+function onListScroll() { clearTimeout(_imgT); _imgT = setTimeout(() => { if (isShown('#select')) applyImages(); }, 120); }
 function applyImages() {
   const root = $('#select'), cur = curGroup();
   SEL.groups.forEach(s => {
     const ids = $$('[data-jg]', root).filter(e => e.dataset.jg === s.gid);
     if (!ids.length && s !== cur) return;
+    if (s !== cur && !IMG.has(s.gid) && !ids.some(inView)) return;   // 화면 근처 곡만 그림 요청 (요청 수 절약)
     groupImg(s).then(async u => {
       if (!u) return;
       $$('[data-jg]', $('#select')).filter(e => e.dataset.jg === s.gid).forEach(e => paintImg(e, u));
@@ -129,7 +137,7 @@ function renderSelect() {
 
   const foot = h('footer', { class: 'sel-foot' }, h('span', null, '↑↓ 곡'), h('span', null, '←→ 난이도'), h('span', null, 'Tab 키 모드'), h('span', null, 'Enter 시작'), h('span', null, 'F1~F7 설정'), h('em', null, '플레이 ' + STATS.plays + '회'));
   root.append(top, h('main', { class: 'sel-main' }, h('div', { class: 'list-wrap' }, sortBar, list), det), foot);
-  const nl = $('.song-list', root); nl.scrollTop = keep;
+  const nl = $('.song-list', root); nl.scrollTop = keep; nl.addEventListener('scroll', onListScroll, { passive: true });
   const on = $('.song.on', nl); if (on) on.scrollIntoView({ block: 'nearest' });
   root.classList.toggle('pv', PV.playing);
   root.classList.toggle('hasbg', !!(g && IMG.get(g.gid)));
