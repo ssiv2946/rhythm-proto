@@ -1,0 +1,5 @@
+# 기본 내장 채보/음원 파일은 Cloudflare R2에 별도 호스팅 (GitHub 업로드 제외)
+charts/
+*.osz
+.DS_Store
+Thumbs.db

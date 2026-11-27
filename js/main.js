@@ -2,7 +2,10 @@
 /* ===== 시작 ===== */
 resize();
 showSelect();
-loadUserCharts().then(() => cloudInit());
+Promise.all([loadBuiltinCharts(), loadUserCharts()]).then(() => {
+  if (isShown('#select')) { refreshGroups(); renderSelect(); }
+  cloudInit();
+});
 
 $('#file').addEventListener('change', e => { importFiles(e.target.files); e.target.value = ''; });
 ['dragover', 'drop'].forEach(ev => window.addEventListener(ev, e => {

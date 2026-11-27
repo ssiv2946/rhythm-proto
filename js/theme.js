@@ -33,6 +33,7 @@ function themeOf(g) { return g ? (THEME.get(g.gid) || fallbackTheme(g)) : DEFAUL
 function extractTheme(url) {
   return new Promise(res => {
     const im = new Image();
+    im.crossOrigin = 'anonymous';
     im.onload = () => {
       try {
         const N = 36, cv = document.createElement('canvas'); cv.width = cv.height = N;

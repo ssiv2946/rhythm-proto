@@ -223,14 +223,74 @@ function genChart(keys, diff, seed) {
 const mkDemo = (id, version, keys, diff, seed) => { const notes = genChart(keys, diff, seed);
   return { id, title: 'Neon Pulse (데모)', artist: '자동 합성 · 오리지널', version, keys, notes, bpm: DEMO.bpm, level: computeLevel(notes), lvTxt: '★' + starRating(notes, keys).toFixed(2), lvSort: starRating(notes, keys), pid: null, load: async () => getDemo() }; };
 const demoCharts = [mkDemo('demo-4e', 'EASY', 4, 0, 101), mkDemo('demo-4n', 'NORMAL', 4, 1, 202), mkDemo('demo-6n', 'NORMAL', 6, 1, 303)];
+let builtinCharts = [];
 let userCharts = [];
+
+/* ---- 기본 내장 채보 (charts/manifest.json 지연 로딩) ---- */
+async function loadBuiltinCharts() {
+  try {
+    const root = (window.CHART_BASE || 'charts/').replace(/\/?$/, '/');
+    const res = await fetch(root + 'manifest.json');
+    if (!res.ok) return;
+    const sets = await res.json();
+    const bufCache = new Map();
+    const out = [];
+    for (const s of sets) {
+      const base = root + s.id + '/';
+      const pid = 'b-' + s.id;
+      for (const c of s.charts || []) {
+        const audioUrl = base + c.audio;
+        const osuUrl = base + c.osu;
+        const bgUrl = c.bg ? base + c.bg : null;
+        const item = {
+          id: pid + '|' + c.version + '|' + c.keys,
+          pid,
+          builtin: true,
+          title: c.title,
+          artist: c.artist || '',
+          version: c.version || '',
+          keys: c.keys,
+          bpm: c.bpm || 0,
+          preview: c.preview || 0,
+          level: c.level || 1,
+          lvTxt: c.lvTxt || ('Lv.' + (c.level || 1)),
+          lvSort: c.lvSort !== undefined ? c.lvSort : (c.level || 1),
+          noteCount: c.noteCount || 0,
+          notes: null,
+          img: bgUrl ? () => Promise.resolve(bgUrl) : null,
+          load: () => {
+            if (!bufCache.has(audioUrl)) {
+              bufCache.set(audioUrl, fetch(audioUrl).then(r => {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.arrayBuffer();
+              }).then(decode).catch(e => { bufCache.delete(audioUrl); throw e; }));
+            }
+            return bufCache.get(audioUrl);
+          },
+          loadNotes: async () => {
+            if (!item.notes) {
+              const r = await fetch(osuUrl);
+              if (!r.ok) throw new Error('채보 로드 실패 (' + r.status + ')');
+              const parsed = parseOsu(await r.text());
+              if (parsed.error || !parsed.notes.length) throw new Error(parsed.error || '노트가 없어요');
+              item.notes = parsed.notes;
+            }
+            return item.notes;
+          }
+        };
+        out.push(item);
+      }
+    }
+    builtinCharts = out;
+  } catch (e) { /* 로컬 file:// 실행 등에서는 조용히 건너뜀 */ }
+}
 
 /* ---- 곡(그룹) 목록 ---- */
 function buildGroups() {
   const map = new Map();
-  for (const c of [...demoCharts, ...userCharts]) {
+  for (const c of [...demoCharts, ...builtinCharts, ...userCharts]) {
     const gid = (c.pid || 'demo') + '|' + c.title;
-    if (!map.has(gid)) map.set(gid, { gid, pid: c.pid, title: c.title, artist: c.artist, bpm: c.bpm, charts: [], hue: 0 });
+    if (!map.has(gid)) map.set(gid, { gid, pid: c.pid, builtin: !!c.builtin, title: c.title, artist: c.artist, bpm: c.bpm, charts: [], hue: 0 });
     map.get(gid).charts.push(c);
   }
   const arr = [...map.values()];

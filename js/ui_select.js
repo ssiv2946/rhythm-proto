@@ -83,7 +83,7 @@ function renderSelect() {
   /* 곡 리스트 */
   const list = h('div', { class: 'song-list' });
   SEL.groups.forEach((s, i) => {
-    const on = i === SEL.gi, isUser = !!s.pid;
+    const on = i === SEL.gi, isUser = !!(s.pid && !s.builtin);
     const ks = groupKeys(s);
     const best = s.charts.reduce((m, c) => Math.max(m, (BEST[c.id] || {}).score || 0), 0);
     list.append(h('div', { class: 'song' + (on ? ' on' : ''), 'data-gid': s.gid, style: { '--sh': Math.round(themeOf(s).h) }, onclick: () => { if (on) return startSelected(); SEL.gi = i; SEL.ci = 0; SEL.delArm = ''; renderSelect(); } },
@@ -104,7 +104,7 @@ function renderSelect() {
       h('div', { class: 'jacket', 'data-jg': g.gid }, h('span', null, g.title.slice(0, 1).toUpperCase()), h('i', { class: 'bpm' }, g.bpm ? 'BPM ' + Math.round(g.bpm) : ''), h('div', { class: 'eq' }, h('s'), h('s'), h('s'), h('s'))),
       h('div', { class: 'meta' }, h('h1', null, g.title), h('p', null, g.artist || '—')),
       h('div', { class: 'ktabs2' }, ks.map(k => h('button', { class: 'kt' + (k === SEL.K ? ' on' : ''), onclick: () => { SEL.K = k; SEL.ci = 0; renderSelect(); } }, k + 'K'))),
-      h('div', { class: 'diffs' }, ds.map((d, i) => h('button', { class: 'df' + (i === SEL.ci ? ' on' : ''), onclick: () => { SEL.ci = i; renderSelect(); } }, h('small', null, d.version), h('b', null, lvTxt(d)), h('i', null, d.notes.length + ' notes')))),
+      h('div', { class: 'diffs' }, ds.map((d, i) => h('button', { class: 'df' + (i === SEL.ci ? ' on' : ''), onclick: () => { SEL.ci = i; renderSelect(); } }, h('small', null, d.version), h('b', null, lvTxt(d)), h('i', null, (d.notes ? d.notes.length : d.noteCount || 0) + ' notes')))),
       h('div', { class: 'best' + (b ? '' : ' none') },
         b ? [h('div', { class: 'bg', style: { color: GRADE_COL[b.grade] } }, b.grade), h('div', { class: 'bs' }, h('b', null, fmtScore(b.score)), h('span', null, fmtRate(b.rate) + ' · MAX COMBO ' + b.combo + (b.perfect ? ' · PERFECT' : b.full ? ' · FULL COMBO' : '')))]
           : h('span', null, '아직 기록이 없어요')),

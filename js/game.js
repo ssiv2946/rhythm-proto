@@ -58,8 +58,12 @@ async function startSong(chart) {
   previewStop(true);
   show('#ovLoad'); await new Promise(r => setTimeout(r, 30));
   let buf;
-  try { audio(); buf = await chart.load(); }
-  catch (e) { show('#ovLoad', false); toast('오디오를 불러오지 못했어요 (' + (e && e.message ? e.message : '지원하지 않는 형식') + '). mp3로 바꿔 보세요'); return; }
+  try {
+    audio();
+    const [b] = await Promise.all([chart.load(), chart.loadNotes ? chart.loadNotes() : Promise.resolve()]);
+    buf = b;
+  }
+  catch (e) { show('#ovLoad', false); toast('오디오/채보를 불러오지 못했어요 (' + (e && e.message ? e.message : '지원하지 않는 형식') + ')'); return; }
   show('#ovLoad', false);
   if (G) teardown();
   const K = chart.keys, raw = applyRandom(chart);
@@ -73,7 +77,7 @@ async function startSong(chart) {
     counts: new Array(12).fill(0), sumPct: 0, done: 0, total: notes.length + holds, combo: 0, maxCombo: 0, comboT: 0, pop: null, hits: [],
     paused: false, ended: false, count: 0, pauseT: 0, buf, src: null, t0: 0, speedPop: -1e9,
     endTime: Math.max(...notes.map(n => n.hold ? n.end : n.t)) + 1600, keymap: activeKeys(K) };
-  if (chart.img) chart.img().then(u => { if (u && G && G.chart === chart) { const im = new Image(); im.onload = () => { if (G && G.chart === chart) G.bgImg = im; }; im.src = u; } });
+  if (chart.img) chart.img().then(u => { if (u && G && G.chart === chart) { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { if (G && G.chart === chart) G.bgImg = im; }; im.src = u; } });
   show('#select', false); show('#result', false); show('#game'); resize(); audio();
   const src = AC.createBufferSource(); src.buffer = buf; src.connect(bgmBus);
   G.t0 = AC.currentTime + 1.6; src.start(G.t0); G.src = src;
