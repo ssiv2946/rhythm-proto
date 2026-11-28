@@ -122,6 +122,7 @@ function judgeApply(j, tail, dt) {
   if (!tail || j.brk) g.pop = { j, t: now, dt: tail ? 0 : dt };
   if (!tail && !j.brk) { g.hits.push({ dt, t: now, pct: j.pct }); if (g.hits.length > 14) g.hits.shift(); blip(); }
 }
+const DBG = /[?&]dbg\b/.test(location.search);   // ?dbg 로 열면 최근 입력(레인·오차ms·건너뛴 노트 수)을 화면에 표시
 function press(L, tIn) {
   const g = G, arr = g.lanes[L]; g.flash[L] = performance.now();
   /* 입력 시각과 가장 가까운 대기 노트에 매칭 (맨 앞 노트에 무조건 붙이면 연타에서 한 칸씩 밀림) */
@@ -129,7 +130,7 @@ function press(L, tIn) {
   for (let i = g.head[L]; i < arr.length; i++) {
     const m = arr[i]; if (m.state !== 'pending') continue;
     const d = Math.abs(tIn - m.t);
-    if (d < bd) { bd = d; bi = i; } else if (m.t > tIn) break;          // 시간순이므로 멀어지기 시작하면 중단
+    if (d < bd - (bi >= 0 ? 20 : 0)) { bd = d; bi = i; } else if (m.t > tIn) break;   // 애매할 땐 앞 노트 우선(뒤 노트가 20ms 넘게 더 가까울 때만 건너뜀)          // 시간순이므로 멀어지기 시작하면 중단
   }
   if (bi < 0) return;
   const n = arr[bi], dt = tIn - n.t; if (dt < -EARLY_ZONE) return;       // 노트와 너무 멀리 떨어진 입력은 무시 (빈 레인 연타 보호)
@@ -137,6 +138,7 @@ function press(L, tIn) {
     const m = arr[i]; if (m.state !== 'pending') continue;
     m.state = 'missed'; const mj = { pct: 0, brk: true }; judgeApply(mj, false, 0); if (m.hold) judgeApply(mj, true, 0);
   }
+  if (DBG) { (g.dbg = g.dbg || []).push(`L${L} dt${dt >= 0 ? '+' : ''}${Math.round(dt)} skip${bi - g.head[L]}`); if (g.dbg.length > 12) g.dbg.shift(); }
   const j = judgeOf(dt);
   if (n.hold) {
     if (j.brk) { n.state = 'missed'; judgeApply(j, false, dt); judgeApply(j, true, 0); }
@@ -215,7 +217,8 @@ function loop(ts) {
   }
   const t = g.paused ? g.pauseT : nowT();
   if (!g.paused && !g.ended) update(t);
-  if (G) { c2.setTransform(dpr, 0, 0, dpr, 0, 0); drawPlayfield(c2, Wd, Hd, G, t, {}); if (S.showFps) { c2.fillStyle = '#7dff9b'; c2.font = '700 13px system-ui'; c2.textAlign = 'left'; c2.textBaseline = 'bottom'; c2.fillText(fpsShow + ' FPS', 10, Hd - 8); } }
+  if (G) { c2.setTransform(dpr, 0, 0, dpr, 0, 0); drawPlayfield(c2, Wd, Hd, G, t, {}); if (DBG && G.dbg) { c2.fillStyle = '#fff'; c2.font = '600 12px monospace'; c2.textAlign = 'left'; c2.textBaseline = 'top'; G.dbg.forEach((t, i) => c2.fillText(t, 10, 90 + i * 15)); }
+  if (G && S.showFps) { c2.fillStyle = '#7dff9b'; c2.font = '700 13px system-ui'; c2.textAlign = 'left'; c2.textBaseline = 'bottom'; c2.fillText(fpsShow + ' FPS', 10, Hd - 8); } }
   if (G && !G.ended) requestAnimationFrame(loop);
 }
 
