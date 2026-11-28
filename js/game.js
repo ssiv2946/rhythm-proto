@@ -267,22 +267,39 @@ function rr(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.
 const NOTE_COL = { white: ['#f4f6ff', '#8f9bff'], blue: ['#46d9ff', '#1b86c8'] };
 const BEAM_COL = { white: '160,170,255', blue: '70,217,255' };
 
+
+/* 정적 배경 캐시: 크기·배경 그림·밝기·테마가 바뀔 때만 다시 만듦 */
+const BDC = { cv: null, key: '' };
+function drawBackdrop(c, W, H, g, br, low) {
+  const im = g.bgImg && g.bgImg.complete && g.bgImg.naturalWidth ? g.bgImg : null;
+  const sx = c.getTransform ? c.getTransform().a : 1;                 // 현재 확대율(dpr)
+  const key = [W, H, sx, br, low, TH.rgb, im ? im.src : ''].join('|');
+  if (BDC.key !== key) {
+    const cw = Math.max(2, Math.round(W * sx)), ch = Math.max(2, Math.round(H * sx));
+    const o = BDC.cv || (BDC.cv = document.createElement('canvas')); o.width = cw; o.height = ch;
+    const k = o.getContext('2d'); k.scale(sx, sx);
+    const bg = k.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0b0e22'); bg.addColorStop(1, '#04050c');
+    k.fillStyle = bg; k.fillRect(0, 0, W, H);
+    if (br > 0 && im) {
+      const sc = Math.max(W / im.naturalWidth, H / im.naturalHeight), iw = im.naturalWidth * sc, ih = im.naturalHeight * sc;
+      k.save(); k.globalAlpha = 0.5 * br; k.drawImage(im, (W - iw) / 2, (H - ih) / 2, iw, ih); k.restore();
+      k.fillStyle = 'rgba(2,4,14,' + (0.58 + 0.2 * (1 - br)) + ')'; k.fillRect(0, 0, W, H);
+    }
+    if (br > 0) {
+      if (!low) { const rg = k.createRadialGradient(W / 2, H * 0.35, 10, W / 2, H * 0.35, Math.max(W, H) * 0.6); rg.addColorStop(0, 'rgba(' + TH.rgb + ',' + 0.3 * br + ')'); rg.addColorStop(1, 'rgba(' + TH.rgb + ',0)'); k.fillStyle = rg; }
+      else k.fillStyle = 'rgba(' + TH.rgb + ',' + 0.1 * br + ')';
+      k.fillRect(0, 0, W, H);
+    }
+    BDC.key = key;
+  }
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(BDC.cv, 0, 0); c.restore();
+}
+
 function drawPlayfield(c, W, H, g, t, opt) {
   const K = g.K, L0 = calcLayout(W, H, K), { laneW, pw, left, judgeY, u, s } = L0, ap = approachMs(), now = performance.now();
   const low = S.gfx === 'low', po = S.panelOpacity / 100, br = S.bgBright / 100;
-  // 배경
-  const bg = c.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0b0e22'); bg.addColorStop(1, '#04050c');
-  c.fillStyle = bg; c.fillRect(0, 0, W, H);
-  if (br > 0 && g.bgImg && g.bgImg.complete && g.bgImg.naturalWidth) {
-    const im = g.bgImg, sc = Math.max(W / im.naturalWidth, H / im.naturalHeight), iw = im.naturalWidth * sc, ih = im.naturalHeight * sc;
-    c.save(); c.globalAlpha = 0.5 * br; c.drawImage(im, (W - iw) / 2, (H - ih) / 2, iw, ih); c.restore();
-    c.fillStyle = 'rgba(2,4,14,' + (0.58 + 0.2 * (1 - br)) + ')'; c.fillRect(0, 0, W, H);
-  }
-  if (br > 0) {
-    if (!low) { const rg = c.createRadialGradient(W / 2, H * 0.35, 10, W / 2, H * 0.35, Math.max(W, H) * 0.6); rg.addColorStop(0, 'rgba(' + TH.rgb + ',' + 0.3 * br + ')'); rg.addColorStop(1, 'rgba(' + TH.rgb + ',0)'); c.fillStyle = rg; }
-    else c.fillStyle = 'rgba(' + TH.rgb + ',' + 0.1 * br + ')';
-    c.fillRect(0, 0, W, H);
-  }
+  // 배경: 매 프레임 다시 그리지 않고 한 번만 그려 둔 그림을 붙임 (큰 그림 확대·그라디언트가 가장 무거웠음)
+  drawBackdrop(c, W, H, g, br, low);
   // 레인 (패널 투명도)
   c.save(); c.globalAlpha = po;
   for (let L = 0; L < K; L++) {
