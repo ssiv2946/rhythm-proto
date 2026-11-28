@@ -1,10 +1,10 @@
 'use strict';
 /* ===== 게임 엔진: 판정(프레임 기준) / 입력 / 그리기 ===== */
 const cv = $('#cv'), c2 = cv.getContext('2d');
-let G = null, Wd = 0, Hd = 0, dpr = 1, lastFrame = 0, fpsT = 0, fpsN = 0, fpsShow = 0;
+let autoK = 1, slowN = 0, G = null, Wd = 0, Hd = 0, dpr = 1, lastFrame = 0, fpsT = 0, fpsN = 0, fpsShow = 0;
 
 function resize() {
-  dpr = Math.min(window.devicePixelRatio || 1, 2.5) * (S.renderScale / 100);
+  dpr = Math.max(0.75, Math.min(window.devicePixelRatio || 1, 2.5) * (S.renderScale / 100) * autoK);
   Wd = innerWidth; Hd = innerHeight;
   cv.width = Math.max(2, Math.round(Wd * dpr)); cv.height = Math.max(2, Math.round(Hd * dpr));
   cv.style.width = Wd + 'px'; cv.style.height = Hd + 'px';
@@ -190,7 +190,13 @@ function update(t) {
 function loop(ts) {
   const g = G; if (!g) return;
   if (S.fpsLimit > 0 && ts - lastFrame < 1000 / S.fpsLimit - 1.5) { requestAnimationFrame(loop); return; }
-  lastFrame = ts; fpsN++; if (ts - fpsT >= 500) { fpsShow = Math.round(fpsN * 1000 / (ts - fpsT)); fpsN = 0; fpsT = ts; }
+  lastFrame = ts; fpsN++;
+  if (ts - fpsT >= 500) {
+    fpsShow = Math.round(fpsN * 1000 / (ts - fpsT)); fpsN = 0; fpsT = ts;
+    /* 자동 해상도: 플레이 중 프레임이 계속 낮으면(약 2초) 렌더 해상도를 15%씩 낮춰 부드럽게 (곡이 바뀌어도 유지) */
+    if (!g.paused && !g.count && document.visibilityState === 'visible' && fpsShow < 45 && autoK > 0.55) { if (++slowN >= 4) { slowN = 0; autoK *= 0.85; resize(); } }
+    else slowN = 0;
+  }
   const t = g.paused ? g.pauseT : nowT();
   if (!g.paused && !g.ended) update(t);
   if (G) { c2.setTransform(dpr, 0, 0, dpr, 0, 0); drawPlayfield(c2, Wd, Hd, G, t, {}); if (S.showFps) { c2.fillStyle = '#7dff9b'; c2.font = '700 13px system-ui'; c2.textAlign = 'left'; c2.textBaseline = 'bottom'; c2.fillText(fpsShow + ' FPS', 10, Hd - 8); } }
