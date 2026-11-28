@@ -17,6 +17,7 @@ const DEFAULTS = {
   laneColors: {}, gearSkin: 'default', noteSkin: 'default', laneScale: 100,
   touchGuide: 'ring',   // 패드 가로모드 터치 가이드: ring | zone | off (기기별)
   keyFilter: 0,   // 곡 목록 키 수 필터 (0 = 전체)
+  touchSlide: false,   // 터치 입력 방식: false = 처음 누른 레인 고정, true = 손가락이 있는 레인을 따라감(칼파식) — 기기별
   padMode: false,     // 패드(터치) 모드 — 기기별 설정이라 프리셋 슬롯과 별개
   // INPUT (프리셋 슬롯과 별개)
   keyPresets: {}, keyPreset: {},

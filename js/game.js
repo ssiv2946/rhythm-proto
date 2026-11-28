@@ -16,7 +16,7 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 150));
    ±42 100% / ±66 90% / ±90 80% / ±114 70% / ±138 60% / ±150 50% / ±162 40% / ±174 30% / ±186 20% / ±198 10% / ±220 1% / 220 초과 BREAK */
 const JTIERS = [[42, 100], [66, 90], [90, 80], [114, 70], [138, 60], [150, 50], [162, 40], [174, 30], [186, 20], [198, 10], [220, 1]];
 const BUCKETS = ['100%', '90%', '80%', '70%', '60%', '50%', '40%', '30%', '20%', '10%', '1%', 'BREAK'];
-const EARLY_ZONE = 300;                                 // 노트보다 220~300ms 일찍 누르면 EARLY BREAK, 그보다 이르면 무시
+const earlyZone = () => S.touchSlide ? 237 : 300;       // 슬라이드 입력 시: 1%(220ms) + 약 1프레임(17ms)까지만 얼리 인정, 고정 입력은 300ms
 const EARLY_GAP_K = 0.5;                                // 밀집 구간: 얼리 허용은 앞 노트와의 간격의 절반까지만
 const SAFE_MARGIN = 20;                                 // 앞 노트 시각 + 20ms 이후부터만 다음 노트의 얼리 입력으로 인정
 const DENSE_K = 0.8, DENSE_MIN = 70;                      // 밀집 구간: 판정 폭 = 앞뒤 간격의 80% (최소 ±70ms)
@@ -87,7 +87,7 @@ async function startSong(chart) {
   lanes.forEach(a => a.forEach((n, i) => {
     const gp = i > 0 ? n.t - (a[i - 1].end || a[i - 1].t) : 1e9, gn = i < a.length - 1 ? a[i + 1].t - (n.end || n.t) : 1e9;
     n.w = Math.min(winMs(), Math.max(DENSE_MIN, DENSE_K * Math.min(gp, gn)));
-    n.es = i > 0 ? Math.max(n.t - EARLY_ZONE, (a[i - 1].end || a[i - 1].t) + Math.max(SAFE_MARGIN, EARLY_GAP_K * gp)) : n.t - EARLY_ZONE;   // 얼리 판정 시작: 앞 노트 직후+여유 이전은 이 노트의 입력으로 보지 않음
+    n.es = i > 0 ? Math.max(n.t - earlyZone(), (a[i - 1].end || a[i - 1].t) + Math.max(SAFE_MARGIN, EARLY_GAP_K * gp)) : n.t - earlyZone();   // 얼리 판정 시작: 앞 노트 직후+여유 이전은 이 노트의 입력으로 보지 않음
   }));
   const holds = notes.filter(n => n.hold).length;
   G = { chart, K, lanes, notes, head: new Array(K).fill(0), drawStart: new Array(K).fill(0), holding: new Array(K).fill(null),
@@ -144,7 +144,7 @@ function press(L, tIn) {
   }
   if (i >= arr.length) return;
   const n = arr[i], dt = tIn - n.t;
-  if (tIn < (n.es !== undefined ? n.es : n.t - EARLY_ZONE)) return;     // 데드존: 너무 이른 입력(또는 앞 노트 판정 직후 구간)은 공타로 버림 — 노트도 콤보도 소모하지 않음
+  if (tIn < (n.es !== undefined ? n.es : n.t - earlyZone())) return;     // 데드존: 너무 이른 입력(또는 앞 노트 판정 직후 구간)은 공타로 버림 — 노트도 콤보도 소모하지 않음
   if (DBG) { (g.dbg = g.dbg || []).push(`L${L} dt${dt >= 0 ? '+' : ''}${Math.round(dt)}`); if (g.dbg.length > 12) g.dbg.shift(); }
   n.pr = true; if (!judgeOf(dt).brk) { (g.fx = g.fx || []).push({ L, t: performance.now() }); if (g.fx.length > 24) g.fx.shift(); }                                                           // 직접 누른 노트(너무 이르거나 늦어 BREAK여도 회색으로 남기지 않고 사라지게)
   const j = judgeOf(dt);
@@ -176,6 +176,14 @@ cv.addEventListener('pointerdown', e => {
   const L = laneAt(e.clientX); ptr.set(e.pointerId, L); inDown(L, 'p' + e.pointerId, e);
 });
 const ptrUp = e => { const L = ptr.get(e.pointerId); if (L === undefined) return; ptr.delete(e.pointerId); if (G) inUp(L, 'p' + e.pointerId, e); };
+/* 슬라이드 입력(칼파식): 손가락이 다른 레인으로 넘어가면 이전 레인은 떼고 새 레인을 새로 누른 것으로 처리 */
+cv.addEventListener('pointermove', e => {
+  if (!S.touchSlide || !G) return; let cur = ptr.get(e.pointerId); if (cur === undefined) return;
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : []; for (const ev of (evs.length ? evs : [e])) {
+    const nl = laneAt(ev.clientX); if (nl === cur) continue;
+    const id = 'p' + e.pointerId; inUp(cur, id, ev); inDown(nl, id, ev); ptr.set(e.pointerId, nl); cur = nl;
+  }
+});
 cv.addEventListener('pointerup', ptrUp); cv.addEventListener('pointercancel', ptrUp); cv.addEventListener('lostpointercapture', ptrUp);
 function releaseAllPtr() { for (const [id, L] of [...ptr]) { ptr.delete(id); if (G) inUp(L, 'p' + id, { timeStamp: performance.now() }); } }   // 창이 가려지거나 포커스를 잃으면 눌린 채 남은 입력을 모두 해제
 window.addEventListener('blur', releaseAllPtr);
