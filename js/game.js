@@ -146,7 +146,7 @@ function press(L, tIn) {
     m.state = 'missed'; const mj = { pct: 0, brk: true }; judgeApply(mj, false, 0); if (m.hold) judgeApply(mj, true, 0);
   }
   if (DBG) { (g.dbg = g.dbg || []).push(`L${L} dt${dt >= 0 ? '+' : ''}${Math.round(dt)} skip${bi - g.head[L]}`); if (g.dbg.length > 12) g.dbg.shift(); }
-  n.pr = true;                                                           // 직접 누른 노트(너무 이르거나 늦어 BREAK여도 회색으로 남기지 않고 사라지게)
+  n.pr = true; if (!judgeOf(dt).brk) { (g.fx = g.fx || []).push({ L, t: performance.now() }); if (g.fx.length > 24) g.fx.shift(); }                                                           // 직접 누른 노트(너무 이르거나 늦어 BREAK여도 회색으로 남기지 않고 사라지게)
   const j = judgeOf(dt);
   if (n.hold) {
     if (j.brk) { n.state = 'missed'; judgeApply(j, false, dt); judgeApply(j, true, 0); }
@@ -336,31 +336,32 @@ function drawBackdrop(c, W, H, g, br, low) {
 }
 
 /* DJMAX 스타일 틀: 어두운 레인판 + 양옆 네온 기둥 + 판정선 아래 키 패드 영역 (직접 그린 단순한 모양) */
-function drawDjmaxFrame(c, W, H, g, L0, now, po) {
-  const { laneW, pw, left, judgeY } = L0, K = g.K, pil = Math.max(10, laneW * 0.42), pad = Math.max(6, laneW * 0.08);
-  const gp = getGear().p, ac = gp.stripe || TH.ac, padOn = gp.pad || ac;
+const GC = { cv: null, key: '' };   // 기어 장식 캐시 (크기·스킨이 바뀔 때만 다시 그림)
+function drawDjmaxFrame(c, W, H, g, L0, now, po, low) {
+  const { laneW, pw, left, judgeY } = L0, K = g.K, pad = Math.max(6, laneW * 0.08);
+  const gk = getGear(), gp = gk.p, ac = gp.stripe || TH.ac, padOn = gp.pad || ac;
   c.save();
   // 레인판 뒤를 어둡게
   c.globalAlpha = 0.55 + 0.35 * po; c.fillStyle = gp.plate; c.fillRect(left, 0, pw, H);
   c.globalAlpha = 1;
-  // 양옆 기둥 + 네온 줄
-  for (const sx of [left - pil, left + pw]) {
-    const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, gp.pil[0]); gr.addColorStop(1, gp.pil[1]);
-    c.fillStyle = gr; c.fillRect(sx, 0, pil, H);
-    c.fillStyle = ac; c.globalAlpha = 0.85; c.fillRect(sx + (sx < left ? pil * 0.62 : pil * 0.3), H * 0.05, Math.max(2, pil * 0.08), judgeY - H * 0.1); c.globalAlpha = 1;
-    if (gp.stripe2) { c.fillStyle = gp.stripe2; c.globalAlpha = 0.7; c.fillRect(sx + (sx < left ? pil * 0.3 : pil * 0.62), H * 0.1, Math.max(1.5, pil * 0.05), judgeY - H * 0.2); c.globalAlpha = 1; }
+  // 기둥·장식·패드 바닥: 캐시
+  const sc = c.getTransform().a, key = [W, H, sc, K, left, laneW, judgeY, gk.id, ac].join('|');
+  if (GC.key !== key) {
+    if (!GC.cv) GC.cv = document.createElement('canvas');
+    GC.cv.width = Math.round(W * sc); GC.cv.height = Math.round(H * sc);
+    const g2 = GC.cv.getContext('2d'); g2.setTransform(sc, 0, 0, sc, 0, 0); gearStatic(g2, gp, ac, L0, W, H); GC.key = key;
   }
-  // 판정선 아래: 키 패드 영역
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(GC.cv, 0, 0); c.restore();
+  if (!low) gearAnim(c, gp, ac, L0, H, now);
+  else { const pil = Math.max(10, laneW * 0.42); c.fillStyle = ac; c.globalAlpha = 0.8; for (const sx of [left - pil, left + pw]) c.fillRect(sx + (sx < left ? pil * 0.62 : pil * 0.3), H * 0.05, Math.max(2, pil * 0.08), judgeY - H * 0.1); c.globalAlpha = 1; }
+  // 판정선 아래: 키 패드
   const top = judgeY + 6, h = H - top; if (h > 12) {
-    const gr = c.createLinearGradient(0, top, 0, H); gr.addColorStop(0, 'rgba(12,14,26,.96)'); gr.addColorStop(1, 'rgba(4,5,12,.98)');
-    c.fillStyle = gr; c.fillRect(left - pil, top, pw + pil * 2, h);
-    c.fillStyle = ac; c.globalAlpha = 0.55; c.fillRect(left - pil, top, pw + pil * 2, 2); c.globalAlpha = 1;
     const ph = Math.min(h * 0.62, laneW * 1.15), py = top + (h - ph) * 0.38;
     for (let L = 0; L < K; L++) {
       const x = left + L * laneW + pad, w = laneW - pad * 2, down = g.down[L].size > 0, age = now - g.flash[L], a = down ? 1 : age < 140 ? 1 - age / 140 : 0;
-      c.fillStyle = 'rgba(255,255,255,0.06)'; gearPadPath(c, gp.shape, x, py, w, ph); c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.07)'; gearPadPath(c, gp.shape, x, py, w, ph); c.fill();
       if (a > 0) { c.globalAlpha = 0.25 + 0.65 * a; c.fillStyle = padOn; gearPadPath(c, gp.shape, x, py, w, ph); c.fill(); c.globalAlpha = 1; }
-      c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 1.5; gearPadPath(c, gp.shape, x, py, w, ph); c.stroke();
+      c.strokeStyle = gp.trim ? gp.trim : 'rgba(255,255,255,0.22)'; c.globalAlpha = gp.trim ? 0.8 : 1; c.lineWidth = 1.5; gearPadPath(c, gp.shape, x, py, w, ph); c.stroke(); c.globalAlpha = 1;
     }
   }
   c.restore();
@@ -372,7 +373,7 @@ function drawPlayfield(c, W, H, g, t, opt) {
   // 배경: 매 프레임 다시 그리지 않고 한 번만 그려 둔 그림을 붙임 (큰 그림 확대·그라디언트가 가장 무거웠음)
   drawBackdrop(c, W, H, g, br, low);
   // 레인 (패널 투명도)
-  if (S.layout === 'djmax') drawDjmaxFrame(c, W, H, g, L0, now, po);
+  if (S.layout === 'djmax') drawDjmaxFrame(c, W, H, g, L0, now, po, low);
   c.save(); c.globalAlpha = po;
   for (let L = 0; L < K; L++) {
     const x0 = left + L * laneW; c.fillStyle = L % 2 ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.075)'; c.fillRect(x0, 0, laneW, H);
@@ -405,19 +406,22 @@ function drawPlayfield(c, W, H, g, t, opt) {
       if (n.hold) {
         const yt = yOf(n.end); if (hold) yh = Math.min(yh, judgeY);
         const top = Math.max(yt, -30), bot = yh;
-        if (bot > top) { c.fillStyle = hold ? 'rgba(255,255,255,0.55)' : ck === 'blue' ? 'rgba(70,217,255,0.38)' : 'rgba(190,200,255,0.34)'; rr(c, x0 + laneW * 0.2, top, laneW * 0.6, bot - top, 6); c.fill(); }
+        if (bot > top) drawHoldBody(c, nsk, x0, laneW, top, bot, col, now, hold);
+        if (yt > -nh && yt < H + nh && yt < yh - nh * 0.4) drawNoteShape(c, nsk.style, x0 + laneW * 0.2, yt + nh * 0.35, laneW * 0.6, nh * 0.8, col, now, L + 1);   // 롱노트 끝 장식
       }
       if (yh > -nh && yh < H + nh) {
         if (hold && !low) {            // shadowBlur는 태블릿에서 매우 무거워서, 겹친 반투명 사각형으로 빛 번짐을 흉내
-          const ga = c.globalAlpha; c.fillStyle = '#fff';
-          c.globalAlpha = ga * 0.14; rr(c, x0 - 1, yh - nh - 7, laneW + 2, nh + 14, nh * 0.6); c.fill();
-          c.globalAlpha = ga * 0.22; rr(c, x0 + 1, yh - nh - 3.5, laneW - 2, nh + 7, nh * 0.5); c.fill(); c.globalAlpha = ga;
+          const ga = c.globalAlpha; c.fillStyle = col[0];
+          c.globalAlpha = ga * 0.16; rr(c, x0 - 1, yh - nh - 7, laneW + 2, nh + 14, nh * 0.6); c.fill();
+          c.globalAlpha = ga * 0.24; rr(c, x0 + 1, yh - nh - 3.5, laneW - 2, nh + 7, nh * 0.5); c.fill(); c.globalAlpha = ga;
         }
-        drawNoteShape(c, nsk.style, x0 + 3, yh, laneW - 6, nh, col);
+        drawNoteShape(c, nsk.style, x0 + 3, yh, laneW - 6, nh, col, now, L + (i & 3));
       }
       c.globalAlpha = 1;
     }
   }
+  // 히트 이펙트 (스킨별)
+  if (g.fx && g.fx.length) { for (const fx of g.fx) drawHitFx(c, fx, left + fx.L * laneW, laneW, judgeY, nsk[laneColor(K, fx.L)], now, nsk.fx); while (g.fx.length && now - g.fx[0].t > 340) g.fx.shift(); }
   // 판정선
   c.save(); c.fillStyle = getGear().p.line || getGear().p.stripe || TH.ac;
   if (!low) { c.globalAlpha = 0.12; c.fillRect(left, judgeY - 9, pw, 18); c.globalAlpha = 0.22; c.fillRect(left, judgeY - 5, pw, 10); c.globalAlpha = 1; }
