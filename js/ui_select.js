@@ -95,11 +95,11 @@ function renderSelect() {
   const top = h('header', { class: 'sel-top' },
     h('div', { class: 'brand' }, h('b', null, 'MAXIA'), h('span', null, 'KEY RHYTHM')),
     h('div', { class: 'top-btns' },
-      h('button', { class: 'tb', onclick: () => $('#file').click() }, h('i', null, '＋'), '채보 불러오기'),
-      h('button', { class: 'tb', onclick: () => openGP('play', null, 'select') }, h('i', null, '⚙'), '플레이 설정', h('kbd', null, 'F1')),
-      h('button', { class: 'tb pvb' + (S.preview ? ' on' : ''), title: '곡 미리듣기', onclick: previewToggle }, h('i', null, '♪'), '미리듣기 ' + (S.preview ? 'ON' : 'OFF')),
-      h('button', { class: 'tb', onclick: openRecords }, h('i', null, '★'), '내 기록'),
-      h('button', { class: 'tb', onclick: openOption }, h('i', null, '☰'), 'OPTION'),
+      h('div', { class: 'tgrp' },
+        h('button', { class: 'tb', title: '채보 불러오기 (.osz)', onclick: () => $('#file').click() }, h('i', null, '＋'), h('span', { class: 'lb' }, '곡 추가')),
+        h('button', { class: 'tb', title: '플레이 설정 (F1)', onclick: () => openGP('play', null, 'select') }, h('i', null, '⚙'), h('span', { class: 'lb' }, '플레이 설정')),
+        h('button', { class: 'tb', title: '내 기록', onclick: openRecords }, h('i', null, '★'), h('span', { class: 'lb' }, '내 기록')),
+        h('button', { class: 'tb', title: 'OPTION (미리듣기·소리·시스템)', onclick: openOption }, h('i', null, '☰'), h('span', { class: 'lb' }, 'OPTION'))),
       accountBtn()));
 
   /* 곡 리스트 */
@@ -302,9 +302,9 @@ async function loadUserCharts() {
 /* ---------- 계정 / 내 기록 ---------- */
 function accountBtn() {
   if (!CLOUD.on) return null;
-  if (!CLOUD.user) return h('button', { class: 'tb login', onclick: cloudLogin }, h('i', null, 'G'), 'Google 로그인');
+  if (!CLOUD.user) return h('button', { class: 'tb login', onclick: cloudLogin }, h('i', null, 'G'), h('span', { class: 'lb' }, 'Google 로그인'));
   const nm = CLOUD.user.displayName || CLOUD.user.email || '내 계정';
-  return h('button', { class: 'tb login on', title: '로그아웃', onclick: cloudLogout }, h('i', null, nm.slice(0, 1).toUpperCase()), nm.length > 10 ? nm.slice(0, 10) + '…' : nm);
+  return h('button', { class: 'tb login on', title: '로그아웃', onclick: cloudLogout }, h('i', null, nm.slice(0, 1).toUpperCase()), h('span', { class: 'lb' }, nm.length > 10 ? nm.slice(0, 10) + '…' : nm));
 }
 function onAuthChanged() {
   if (isShown('#select')) renderSelect();

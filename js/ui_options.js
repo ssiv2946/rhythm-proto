@@ -100,7 +100,7 @@ function ctrlJTable() {
   const box = h('div', { class: 'ctl jtable' });
   box.append(h('div', { class: 'jt head' }, h('span', null, '판정'), h('span', null, '허용 오차')));
   for (const [ms, lab, col] of edges)
-    box.append(h('div', { class: 'jt', style: { background: col } }, h('b', null, lab === 'BREAK' ? 'BREAK' : 'MAX ' + lab), h('span', null, ms == null ? 'EARLY −300 ms 이전은 무시 / LATE +220 ms 이후' : '±' + ms + ' ms')));
+    box.append(h('div', { class: 'jt', style: { background: col } }, h('b', null, lab === 'BREAK' ? 'BREAK' : 'MAX ' + lab), h('span', null, ms == null ? 'EARLY −237 ms 이전은 무시 / LATE +220 ms 이후' : '±' + ms + ' ms')));
   return box;
 }
 
@@ -127,7 +127,7 @@ const ROWS = [
     after: () => { document.body.classList.toggle('padmode', !!S.padMode); resize();
       if (S.padMode) { S.layout = 'djmax'; S.judgePos = 68; S.laneScale = 120; saveS(); toast('패드 모드: DJMAX 화면 · 판정선 68% · 레인 120%로 맞췄어요'); const r = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen; if (r && !document.fullscreenElement) try { r.call(document.documentElement); } catch (_) {} }
       renderContent(); } },
-  { id: 'touchSlide', main: 'visual', sub: 'screen', t: '터치 입력 방식', d: '고정: 처음 누른 레인만 눌립니다.\n슬라이드: 손가락이 있는 레인이 눌립니다 — 옆 레인으로 넘어가면 이전 레인은 떼고 새 레인을 새로 누른 것으로 처리해요. 켜면 얼리 판정 범위가 1%(220ms)+약 1프레임으로 줄어듭니다.', type: 'seg', key: 'touchSlide', opts: [[false, '고정'], [true, '슬라이드']] },
+  { id: 'touchSlide', main: 'visual', sub: 'screen', t: '터치 입력 방식', d: '고정: 처음 누른 레인만 눌립니다.\n슬라이드: 손가락이 있는 레인이 눌립니다 — 옆 레인으로 넘어가면 이전 레인은 떼고 새 레인을 새로 누른 것으로 처리해요.  판정 규칙은 두 방식 모두 같아요.', type: 'seg', key: 'touchSlide', opts: [[false, '고정'], [true, '슬라이드']] },
   { id: 'touchGuide', main: 'visual', sub: 'screen', t: '터치 가이드 (패드 가로)', d: '패드 모드 + 가로 화면에서는 화면 전체가 레인 수만큼 나뉘어 터치 영역이 됩니다 (4키: 22% | 50% | 78% 경계).\nRING: 영역마다 손가락 위치 원 · ZONE: 구분선 + 눌린 영역 전체 점등 · OFF: 가이드 없음', type: 'seg', key: 'touchGuide', opts: [['ring', 'RING'], ['zone', 'ZONE'], ['off', 'OFF']] },
   { id: 'laneScale', main: 'visual', sub: 'screen', t: '레인 폭', d: '레인 하나의 폭 배율입니다. 손가락이 두 레인에 걸치면 키워 보세요.\n←→ 1%씩 · Shift+←→ 10%씩', type: 'slider', key: 'laneScale', min: 70, max: 160, step: 1, fmt: v => v + '%' },
   { id: 'judgePos', main: 'visual', sub: 'screen', t: '판정선 위치', d: '화면 위에서 아래로의 위치(%)입니다. 맨 왼쪽(AUTO)은 화면 스타일에 맞춘 기본 위치예요. (DJMAX는 위쪽, 아래에 키 패드 영역)\n←→ 1%씩 · Shift+←→ 10%씩', type: 'slider', key: 'judgePos', min: 39, max: 97, step: 1, fmt: v => v < 40 ? 'AUTO' : v + '%' },
