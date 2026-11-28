@@ -351,3 +351,5 @@ body.padmode .pz-it{min-height:64px}
 body.padmode input[type=range]{height:10px}
 body.padmode input[type=range]::-webkit-slider-thumb{width:28px;height:28px}
 body.padmode #ovPause .pz-tip{display:none}@media (pointer:coarse){#ovPause .pz-tip{display:none}}
+
+.sortbar .sep{margin-left:14px;padding-left:14px;border-left:1px solid rgba(255,255,255,.2)}

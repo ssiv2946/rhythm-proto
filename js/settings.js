@@ -16,6 +16,7 @@ const DEFAULTS = {
   comboY: 700, judgeTY: 340, elY: 290, trackerY: 430, comboAnim: 'new', judgeAnim: 'new',
   laneColors: {}, gearSkin: 'default', noteSkin: 'default', laneScale: 100,
   touchGuide: 'ring',   // 패드 가로모드 터치 가이드: ring | zone | off (기기별)
+  keyFilter: 0,   // 곡 목록 키 수 필터 (0 = 전체)
   padMode: false,     // 패드(터치) 모드 — 기기별 설정이라 프리셋 슬롯과 별개
   // INPUT (프리셋 슬롯과 별개)
   keyPresets: {}, keyPreset: {},

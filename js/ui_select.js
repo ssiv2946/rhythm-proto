@@ -48,7 +48,10 @@ function applyImages() {
 /* ---------- 곡 목록 ---------- */
 function refreshGroups(keepGid) {
   const old = keepGid || (SEL.groups[SEL.gi] && SEL.groups[SEL.gi].gid);
-  SEL.groups = sortGroups(buildGroups());
+  const all = buildGroups();
+  SEL.allKeys = [...new Set(all.flatMap(groupKeys))].sort((a, b) => a - b);
+  if (S.keyFilter && !SEL.allKeys.includes(S.keyFilter)) S.keyFilter = 0;       // 없는 키 수 필터는 해제
+  SEL.groups = sortGroups(S.keyFilter ? all.filter(g => g.charts.some(c => c.keys === S.keyFilter)) : all);
   const i = SEL.groups.findIndex(g => g.gid === old);
   SEL.gi = i >= 0 ? i : clamp(SEL.gi, 0, Math.max(0, SEL.groups.length - 1));
 }
@@ -61,6 +64,7 @@ function sortGroups(arr) {
     : key === 'recent' ? rec(b) - rec(a) || cmp(a.title, b.title) : cmp(a.title, b.title));
   return arr;
 }
+function setKeyFilter(k) { S.keyFilter = k; SEL.K = k || null; SEL.ci = 0; try { saveS(); } catch (e) {} refreshGroups(); renderSelect(); }
 function setSort(k) { S.sortBy = k; try { saveS(); } catch (e) {} refreshGroups(); renderSelect(); }
 function curGroup() { return SEL.groups[SEL.gi]; }
 function groupKeys(g) { return [...new Set(g.charts.map(c => c.keys))].sort((a, b) => a - b); }
@@ -69,7 +73,7 @@ const lvTxt = c => c.lvTxt || 'Lv.' + c.level;
 function diffsOf(g, K) { return g.charts.filter(c => c.keys === K).sort((a, b) => lvKey(a) - lvKey(b)); }
 function curChart() {
   const g = curGroup(); if (!g) return null;
-  const ks = groupKeys(g); if (!ks.includes(SEL.K)) SEL.K = ks.includes(4) ? 4 : ks[0];
+  const ks = groupKeys(g); if (S.keyFilter && ks.includes(S.keyFilter)) SEL.K = S.keyFilter; else if (!ks.includes(SEL.K)) SEL.K = ks.includes(4) ? 4 : ks[0];
   const ds = diffsOf(g, SEL.K); SEL.ci = clamp(SEL.ci, 0, ds.length - 1); return ds[SEL.ci];
 }
 const gradeOfRate = r => r >= 98 ? 'S' : r >= 90 ? 'A' : r >= 80 ? 'B' : r >= 70 ? 'C' : 'D';
@@ -99,7 +103,8 @@ function renderSelect() {
       accountBtn()));
 
   /* 곡 리스트 */
-  const sortBar = h('div', { class: 'sortbar' }, h('small', null, '정렬'), SORTS.map(([k, n]) => h('button', { class: 'sb' + (S.sortBy === k ? ' on' : ''), onclick: () => setSort(k) }, n)));
+  const sortBar = h('div', { class: 'sortbar' }, h('small', null, '정렬'), SORTS.map(([k, n]) => h('button', { class: 'sb' + (S.sortBy === k ? ' on' : ''), onclick: () => setSort(k) }, n)),
+    h('small', { class: 'sep' }, '키'), [0, ...(SEL.allKeys || [])].map(k => h('button', { class: 'sb' + ((S.keyFilter || 0) === k ? ' on' : ''), onclick: () => setKeyFilter(k) }, k ? k + 'K' : 'ALL')));
   const list = h('div', { class: 'song-list' });
   SEL.groups.forEach((s, i) => {
     const on = i === SEL.gi, isUser = !!(s.pid && !s.builtin);
