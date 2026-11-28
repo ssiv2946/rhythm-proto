@@ -261,3 +261,7 @@ input.vert::-webkit-slider-thumb{margin-left:-6px}
 #select>*{position:relative;z-index:1}
 .pz-row.on .pz-ctl b{color:#000}.pz-row.on .pz-ctl button{background:rgba(0,0,0,.18);color:#000}
 .pz-row.on .pz-seg i{background:rgba(0,0,0,.25)}.pz-row.on .pz-seg i.f{background:#000}
+/* 결과창: 내용이 화면보다 길면 위에서부터 스크롤 (가운데 정렬 때문에 위쪽이 잘려 안 보이던 문제 수정) */
+#result{justify-content:flex-start;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#result>:first-child{margin-top:auto}#result>:last-child{margin-bottom:auto}
+#result>*{flex:none}
