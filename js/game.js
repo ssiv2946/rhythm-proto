@@ -167,7 +167,10 @@ function inUp(L, id, e) { const g = G; if (!g) return; if (!g.down[L].delete(id)
 
 /* ---------- 입력: 터치/마우스 ---------- */
 const ptr = new Map();
-const laneAt = x => { const l = calcLayout(Wd, Hd, G.K); return clamp(Math.floor((x - l.left) / l.laneW), 0, G.K - 1); };
+/* 패드 가로모드 터치 영역: 화면 전체를 레인 수만큼 나눔. 바깥 두 영역은 화면 끝까지, 안쪽 경계는 화면 폭의 22%~78% 사이를 균등 분할 (4키: 22% | 50% | 78%) */
+const touchZoneOn = () => !!S.padMode && Wd > Hd * 1.15;
+const zoneBounds = (W, K) => { if (K < 3) return [W / 2]; const a = W * 0.22, b = W * 0.78; return Array.from({ length: K - 1 }, (_, i) => a + (b - a) * i / (K - 2)); };
+const laneAt = x => { if (touchZoneOn()) { const bs = zoneBounds(Wd, G.K); let L = 0; while (L < bs.length && x >= bs[L]) L++; return L; } const l = calcLayout(Wd, Hd, G.K); return clamp(Math.floor((x - l.left) / l.laneW), 0, G.K - 1); };
 cv.addEventListener('pointerdown', e => {
   if (!G) return; e.preventDefault(); keepAwake(); try { cv.setPointerCapture(e.pointerId); } catch (_) {}
   const L = laneAt(e.clientX); ptr.set(e.pointerId, L); inDown(L, 'p' + e.pointerId, e);
@@ -364,8 +367,8 @@ function drawDjmaxFrame(c, W, H, g, L0, now, po, low) {
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(GC.cv, 0, 0); c.restore();
   if (!low) gearAnim(c, gp, ac, L0, H, now);
   else { const pil = Math.max(10, laneW * 0.42); c.fillStyle = ac; c.globalAlpha = 0.8; for (const sx of [left - pil, left + pw]) c.fillRect(sx + (sx < left ? pil * 0.62 : pil * 0.3), H * 0.05, Math.max(2, pil * 0.08), judgeY - H * 0.1); c.globalAlpha = 1; }
-  // 판정선 아래: 키 패드
-  const top = judgeY + 6, h = H - top; if (h > 12) {
+  // 판정선 아래: 키 패드 (패드 가로모드에서는 터치 가이드가 대신함)
+  const top = judgeY + 6, h = H - top; if (h > 12 && !(S.padMode && W > H * 1.15 && S.touchGuide !== 'off')) {
     const ph = Math.min(h * 0.62, laneW * 1.15), py = top + (h - ph) * 0.38;
     for (let L = 0; L < K; L++) {
       const x = left + L * laneW + pad, w = laneW - pad * 2, down = g.down[L].size > 0, age = now - g.flash[L], a = down ? 1 : age < 140 ? 1 - age / 140 : 0;
@@ -377,6 +380,25 @@ function drawDjmaxFrame(c, W, H, g, L0, now, po, low) {
   c.restore();
 }
 
+/* 터치 가이드 (패드 가로모드): 'ring' = 각 영역 아래쪽에 손가락 위치 원, 'zone' = 영역 구분선 + 누르면 영역 전체가 밝아짐 */
+function drawTouchGuide(c, W, H, g, L0, now, low) {
+  if (!S.padMode || W <= H * 1.15 || S.touchGuide === 'off') return;
+  const K = g.K, bs = zoneBounds(W, K), edges = [0, ...bs, W], ac = getGear().p.stripe || TH.ac, zone = S.touchGuide === 'zone';
+  const top = L0.judgeY, cy = top + (H - top) * 0.58, r = Math.max(14, Math.min((H - top) * 0.36, W * 0.07));
+  c.save();
+  if (zone) { c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = 1; c.setLineDash([6, 8]); c.beginPath(); for (const x of bs) { c.moveTo(Math.round(x) + 0.5, 0); c.lineTo(Math.round(x) + 0.5, H); } c.stroke(); c.setLineDash([]); }
+  for (let L = 0; L < K; L++) {
+    const x0 = edges[L], x1 = edges[L + 1], cx = (x0 + x1) / 2, down = g.down[L].size > 0, age = now - g.flash[L], a = down ? 1 : age < 140 ? 1 - age / 140 : 0;
+    if (zone && a > 0) { const gr = c.createLinearGradient(0, H, 0, H * 0.35); gr.addColorStop(0, 'rgba(255,255,255,' + 0.22 * a + ')'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(x0, H * 0.35, x1 - x0, H * 0.65); }
+    const rr_ = Math.min(r, (x1 - x0) * 0.42);
+    c.beginPath(); c.arc(cx, cy, rr_, 0, 6.3);
+    c.fillStyle = a > 0 ? ac : '#fff'; c.globalAlpha = a > 0 ? 0.18 + 0.4 * a : 0.07; c.fill();
+    c.globalAlpha = 0.28 + 0.5 * a; c.strokeStyle = a > 0 ? ac : '#fff'; c.lineWidth = a > 0 ? 3 : 2; c.stroke();
+    if (!low) { c.globalAlpha = 0.18 + 0.3 * a; c.lineWidth = 1.5; c.beginPath(); c.arc(cx, cy, rr_ * 0.62, 0, 6.3); c.stroke(); }
+    c.globalAlpha = 1;
+  }
+  c.restore();
+}
 function drawPlayfield(c, W, H, g, t, opt) {
   const K = g.K, L0 = calcLayout(W, H, K), { laneW, pw, left, judgeY, u, s } = L0, ap = approachMs(), now = performance.now();
   const low = S.gfx === 'low', po = S.panelOpacity / 100, br = S.bgBright / 100;
@@ -398,6 +420,7 @@ function drawPlayfield(c, W, H, g, t, opt) {
   for (let L = 0; L <= K; L++) { const x = Math.round(left + L * laneW) + 0.5; c.moveTo(x, 0); c.lineTo(x, H); } c.stroke();
   c.strokeStyle = getGear().p.stripe || TH.acL; c.globalAlpha = po * 0.6; c.lineWidth = 2; c.beginPath(); c.moveTo(left, 0); c.lineTo(left, H); c.moveTo(left + pw, 0); c.lineTo(left + pw, H); c.stroke();
   c.restore();
+  if (!opt || !opt.preview) drawTouchGuide(c, W, H, g, L0, now, low);
   // 노트 (+페이더)
   const nh = clamp(laneW * 0.2, 12, 26), yOf = nt => judgeY - (nt - t) / ap * judgeY;
   const FL = S.faderLen / 100, FF = Math.max(0.001, S.faderFeather / 100 * 0.5);

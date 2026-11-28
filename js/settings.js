@@ -15,6 +15,7 @@ const DEFAULTS = {
   panelAlign: 'center', layout: 'wide', sortBy: 'title', panelOpacity: 100, bgBright: 100,
   comboY: 700, judgeTY: 340, elY: 290, trackerY: 430, comboAnim: 'new', judgeAnim: 'new',
   laneColors: {}, gearSkin: 'default', noteSkin: 'default', laneScale: 100,
+  touchGuide: 'ring',   // 패드 가로모드 터치 가이드: ring | zone | off (기기별)
   padMode: false,     // 패드(터치) 모드 — 기기별 설정이라 프리셋 슬롯과 별개
   // INPUT (프리셋 슬롯과 별개)
   keyPresets: {}, keyPreset: {},

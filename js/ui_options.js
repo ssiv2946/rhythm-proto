@@ -127,6 +127,7 @@ const ROWS = [
     after: () => { document.body.classList.toggle('padmode', !!S.padMode); resize();
       if (S.padMode) { S.layout = 'djmax'; S.judgePos = 68; S.laneScale = 120; saveS(); toast('패드 모드: DJMAX 화면 · 판정선 68% · 레인 120%로 맞췄어요'); const r = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen; if (r && !document.fullscreenElement) try { r.call(document.documentElement); } catch (_) {} }
       renderContent(); } },
+  { id: 'touchGuide', main: 'visual', sub: 'screen', t: '터치 가이드 (패드 가로)', d: '패드 모드 + 가로 화면에서는 화면 전체가 레인 수만큼 나뉘어 터치 영역이 됩니다 (4키: 22% | 50% | 78% 경계).\nRING: 영역마다 손가락 위치 원 · ZONE: 구분선 + 눌린 영역 전체 점등 · OFF: 가이드 없음', type: 'seg', key: 'touchGuide', opts: [['ring', 'RING'], ['zone', 'ZONE'], ['off', 'OFF']] },
   { id: 'laneScale', main: 'visual', sub: 'screen', t: '레인 폭', d: '레인 하나의 폭 배율입니다. 손가락이 두 레인에 걸치면 키워 보세요.\n←→ 1%씩 · Shift+←→ 10%씩', type: 'slider', key: 'laneScale', min: 70, max: 160, step: 1, fmt: v => v + '%' },
   { id: 'judgePos', main: 'visual', sub: 'screen', t: '판정선 위치', d: '화면 위에서 아래로의 위치(%)입니다. 맨 왼쪽(AUTO)은 화면 스타일에 맞춘 기본 위치예요. (DJMAX는 위쪽, 아래에 키 패드 영역)\n←→ 1%씩 · Shift+←→ 10%씩', type: 'slider', key: 'judgePos', min: 39, max: 97, step: 1, fmt: v => v < 40 ? 'AUTO' : v + '%' },
   { id: 'panelAlign', main: 'visual', sub: 'screen', t: '패널 정렬', d: '플레이 패널의 위치입니다.', type: 'seg', key: 'panelAlign', opts: [['center', 'CENTER'], ['left', 'LEFT'], ['right', 'RIGHT']] },
