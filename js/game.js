@@ -27,13 +27,19 @@ function bucketIdx(j) { if (j.brk) return 11; if (j.pct >= 20) return Math.round
 function judgeColor(j) { return j.brk ? '#ff3b4f' : j.pct >= 100 ? '#ffe066' : j.pct >= 80 ? '#ffc247' : j.pct >= 60 ? '#ff9a5c' : j.pct >= 30 ? '#ff6f8a' : '#f04aa8'; }
 
 /* ---------- 레이아웃 ---------- */
+/* 판정선 위치(화면 높이 비율): CUSTOM이면 직접 값, AUTO면 스타일별 기본값 */
+function judgeFrac() {
+  if (S.judgePos >= 40) return clamp(S.judgePos, 40, 97) / 100;   // 39 이하 = AUTO
+  if (S.layout === 'djmax') return 0.76;
+  return S.judgeLine === 'old' ? 0.96 : 0.88;
+}
 function calcLayout(W, H, K) {
   const wide = Math.min(W * 0.96 / K, clamp(H * 0.2, 150, 240), H * 0.3);
   const f = S.layout === 'djmax' ? 0.105 : S.layout === 'ez2on' ? 0.14 : 0;
   const laneW = f ? Math.min(wide, clamp(H * f * (K > 6 ? 4 / K * 1.4 : 1), 44, 150)) : wide, pw = laneW * K;
   let left = (W - pw) / 2;
   if (S.panelAlign === 'left') left = W * 0.02; else if (S.panelAlign === 'right') left = W - pw - W * 0.02;
-  return { laneW, pw, left, judgeY: Math.round(H * (S.judgeLine === 'old' ? 0.96 : 0.88)), u: Math.min(W, H) / 100, s: H / 1080 };
+  return { laneW, pw, left, judgeY: Math.round(H * judgeFrac()), u: Math.min(W, H) / 100, s: H / 1080 };
 }
 
 /* ---------- 노트 배치 옵션 (랜덤) ---------- */
@@ -308,12 +314,42 @@ function drawBackdrop(c, W, H, g, br, low) {
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(BDC.cv, 0, 0); c.restore();
 }
 
+/* DJMAX 스타일 틀: 어두운 레인판 + 양옆 네온 기둥 + 판정선 아래 키 패드 영역 (직접 그린 단순한 모양) */
+function drawDjmaxFrame(c, W, H, g, L0, now, po) {
+  const { laneW, pw, left, judgeY } = L0, K = g.K, pil = Math.max(10, laneW * 0.42), pad = Math.max(6, laneW * 0.08);
+  c.save();
+  // 레인판 뒤를 어둡게
+  c.globalAlpha = 0.55 + 0.35 * po; c.fillStyle = '#02030a'; c.fillRect(left, 0, pw, H);
+  c.globalAlpha = 1;
+  // 양옆 기둥 + 네온 줄
+  for (const sx of [left - pil, left + pw]) {
+    const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, 'rgba(18,20,34,.92)'); gr.addColorStop(1, 'rgba(8,9,18,.96)');
+    c.fillStyle = gr; c.fillRect(sx, 0, pil, H);
+    c.fillStyle = TH.ac; c.globalAlpha = 0.85; c.fillRect(sx + (sx < left ? pil * 0.62 : pil * 0.3), H * 0.05, Math.max(2, pil * 0.08), judgeY - H * 0.1); c.globalAlpha = 1;
+  }
+  // 판정선 아래: 키 패드 영역
+  const top = judgeY + 6, h = H - top; if (h > 12) {
+    const gr = c.createLinearGradient(0, top, 0, H); gr.addColorStop(0, 'rgba(12,14,26,.96)'); gr.addColorStop(1, 'rgba(4,5,12,.98)');
+    c.fillStyle = gr; c.fillRect(left - pil, top, pw + pil * 2, h);
+    c.fillStyle = TH.ac; c.globalAlpha = 0.55; c.fillRect(left - pil, top, pw + pil * 2, 2); c.globalAlpha = 1;
+    const ph = Math.min(h * 0.62, laneW * 1.15), py = top + (h - ph) * 0.38;
+    for (let L = 0; L < K; L++) {
+      const x = left + L * laneW + pad, w = laneW - pad * 2, down = g.down[L].size > 0, age = now - g.flash[L], a = down ? 1 : age < 140 ? 1 - age / 140 : 0;
+      c.fillStyle = 'rgba(255,255,255,0.06)'; rr(c, x, py, w, ph, Math.min(10, w * 0.2)); c.fill();
+      if (a > 0) { c.globalAlpha = 0.25 + 0.65 * a; c.fillStyle = TH.ac; rr(c, x, py, w, ph, Math.min(10, w * 0.2)); c.fill(); c.globalAlpha = 1; }
+      c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 1.5; rr(c, x, py, w, ph, Math.min(10, w * 0.2)); c.stroke();
+    }
+  }
+  c.restore();
+}
+
 function drawPlayfield(c, W, H, g, t, opt) {
   const K = g.K, L0 = calcLayout(W, H, K), { laneW, pw, left, judgeY, u, s } = L0, ap = approachMs(), now = performance.now();
   const low = S.gfx === 'low', po = S.panelOpacity / 100, br = S.bgBright / 100;
   // 배경: 매 프레임 다시 그리지 않고 한 번만 그려 둔 그림을 붙임 (큰 그림 확대·그라디언트가 가장 무거웠음)
   drawBackdrop(c, W, H, g, br, low);
   // 레인 (패널 투명도)
+  if (S.layout === 'djmax') drawDjmaxFrame(c, W, H, g, L0, now, po);
   c.save(); c.globalAlpha = po;
   for (let L = 0; L < K; L++) {
     const x0 = left + L * laneW; c.fillStyle = L % 2 ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.075)'; c.fillRect(x0, 0, laneW, H);

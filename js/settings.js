@@ -8,7 +8,7 @@ const DEFAULTS = {
   // PLAY
   speed: 4.5, random: 'none', fader: 'none', faderLen: 50, faderFeather: 30, quickRestart: true,
   // JUDGEMENT
-  judgeLine: 'new', elMode: 'both', elThresh: 22, tracker: 'in-acc',
+  judgeLine: 'new', judgePos: 39, elMode: 'both', elThresh: 22, tracker: 'in-acc',
   // SYNC / INPUT DELAY
   offset: 0, inputDelay: 0,
   // VISUAL
@@ -22,7 +22,7 @@ const DEFAULTS = {
   pins: [], slot: 1, slots: {}, spdV: 2
 };
 /* 프리셋 슬롯(1~10)에 함께 저장되는 항목 */
-const GP_KEYS = ['bgmVol','hitSound','hitVol','speed','random','fader','faderLen','faderFeather','quickRestart','judgeLine','elMode','elThresh','tracker',
+const GP_KEYS = ['bgmVol','hitSound','hitVol','speed','random','fader','faderLen','faderFeather','quickRestart','judgeLine','judgePos','elMode','elThresh','tracker',
   'offset','inputDelay','panelAlign','layout','panelOpacity','bgBright','comboY','judgeTY','elY','trackerY','comboAnim','judgeAnim','laneColors'];
 
 const clone = v => JSON.parse(JSON.stringify(v));
