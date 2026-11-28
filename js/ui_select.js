@@ -66,6 +66,13 @@ function sortGroups(arr) {
 }
 function setKeyFilter(k) { S.keyFilter = k; SEL.K = k || null; SEL.ci = 0; try { saveS(); } catch (e) {} refreshGroups(); renderSelect(); }
 function setSort(k) { S.sortBy = k; try { saveS(); } catch (e) {} refreshGroups(); renderSelect(); }
+/* 난이도 정렬: 곡 묶음이 아니라 채보 하나하나를 별점 순으로 한 줄에 나열 */
+function levelRows() {
+  const out = [];
+  SEL.groups.forEach(g => g.charts.forEach(c => { if (!S.keyFilter || c.keys === S.keyFilter) out.push({ g, c }); }));
+  return out.sort((a, b) => lvKey(a.c) - lvKey(b.c) || String(a.g.title).localeCompare(String(b.g.title), 'ko') || a.c.keys - b.c.keys);
+}
+function selectRow(r) { SEL.gi = SEL.groups.indexOf(r.g); SEL.K = r.c.keys; SEL.ci = Math.max(0, diffsOf(r.g, r.c.keys).indexOf(r.c)); SEL.delArm = ''; }
 function curGroup() { return SEL.groups[SEL.gi]; }
 function groupKeys(g) { return [...new Set(g.charts.map(c => c.keys))].sort((a, b) => a - b); }
 const lvKey = c => c.lvSort !== undefined ? c.lvSort : c.level;
@@ -106,7 +113,16 @@ function renderSelect() {
   const sortBar = h('div', { class: 'sortbar' }, h('small', null, '정렬'), SORTS.map(([k, n]) => h('button', { class: 'sb' + (S.sortBy === k ? ' on' : ''), onclick: () => setSort(k) }, n)),
     h('small', { class: 'sep' }, '키'), [0, ...(SEL.allKeys || [])].map(k => h('button', { class: 'sb' + ((S.keyFilter || 0) === k ? ' on' : ''), onclick: () => setKeyFilter(k) }, k ? k + 'K' : 'ALL')));
   const list = h('div', { class: 'song-list' });
-  SEL.groups.forEach((s, i) => {
+  if (S.sortBy === 'level') {
+    levelRows().forEach(r => {
+      const s = r.g, c = r.c, on = c === ch, isUser = !!(s.pid && !s.builtin), bs = (BEST[c.id] || {}).score || 0;
+      list.append(h('div', { class: 'song lvrow' + (on ? ' on' : ''), 'data-gid': s.gid, style: { '--sh': Math.round(themeOf(s).h) }, onclick: () => { if (on) return startSelected(); selectRow(r); renderSelect(); } },
+        h('div', { class: 'jk', 'data-jg': s.gid }, h('span', null, s.title.slice(0, 1).toUpperCase())),
+        h('div', { class: 'si' }, h('b', null, s.title), h('span', null, (s.artist || '—') + ' · ' + c.version),
+          h('div', { class: 'kb' }, h('em', null, c.keys + 'K'), h('em', { class: 'lvs' }, lvTxt(c)), bs ? h('u', null, fmtScore(bs)) : null)),
+        isUser && on ? h('button', { class: 'del' + (SEL.delArm === s.gid ? ' arm' : ''), title: '곡 세트 삭제', onclick: e => { e.stopPropagation(); deleteGroup(s); } }, SEL.delArm === s.gid ? '삭제?' : '✕') : null));
+    });
+  } else SEL.groups.forEach((s, i) => {
     const on = i === SEL.gi, isUser = !!(s.pid && !s.builtin);
     const ks = groupKeys(s);
     const best = s.charts.reduce((m, c) => Math.max(m, (BEST[c.id] || {}).score || 0), 0);
@@ -166,6 +182,10 @@ window.addEventListener('keydown', e => {
   const fi = MAINS.findIndex(x => x.f === e.code);
   if (fi >= 0) { e.preventDefault(); if (!MAINS[fi].off) openGP(MAINS[fi].id, null, 'select'); return; }
   const n = SEL.groups.length; if (!n) return;
+  if (S.sortBy === 'level' && (e.code === 'ArrowDown' || e.code === 'ArrowUp')) {
+    e.preventDefault(); const rows = levelRows(); if (!rows.length) return; const cc = curChart(), i = rows.findIndex(r => r.c === cc), m = rows.length;
+    selectRow(rows[((i < 0 ? 0 : i) + (e.code === 'ArrowDown' ? 1 : -1) + m) % m]); renderSelect(); return;
+  }
   if (e.code === 'ArrowDown') { e.preventDefault(); SEL.gi = (SEL.gi + 1) % n; SEL.ci = 0; renderSelect(); }
   else if (e.code === 'ArrowUp') { e.preventDefault(); SEL.gi = (SEL.gi - 1 + n) % n; SEL.ci = 0; renderSelect(); }
   else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') { e.preventDefault(); const ds = diffsOf(curGroup(), SEL.K); SEL.ci = clamp(SEL.ci + (e.code === 'ArrowRight' ? 1 : -1), 0, ds.length - 1); renderSelect(); }

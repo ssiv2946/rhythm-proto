@@ -364,3 +364,4 @@ body.padmode #ovPause .pz-tip{display:none}@media (pointer:coarse){#ovPause .pz-
   .tgrp{gap:6px}.sel-top{flex-wrap:nowrap}.brand{width:auto}
 }
 .gp-ft-r{display:flex;gap:10px;align-items:center}.gp-sys{padding:9px 14px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);font-size:12px;font-weight:700}
+.song.lvrow .kb em.lvs{background:rgba(255,255,255,.16);font-weight:800;color:#fff}
