@@ -16,6 +16,7 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 150));
    ±42 100% / ±47 90% / ±55 80% / ±65 70% / ±77 60% / ±90 50% / ±105 40% / ±120 30% / ±135 20% / ±150 10% / ±200 1% / 200 초과 BREAK */
 const JTIERS = [[42, 100], [47, 90], [55, 80], [65, 70], [77, 60], [90, 50], [105, 40], [120, 30], [135, 20], [150, 10], [200, 1]];
 const BUCKETS = ['100%', '90%', '80%', '70%', '60%', '50%', '40%', '30%', '20%', '10%', '1%', 'BREAK'];
+const EARLY_ZONE = 400;                                 // 노트보다 200~400ms 일찍 누르면 EARLY BREAK, 그보다 이르면 무시
 const winMs = () => 200;                                // 이 값을 넘어 어긋나면 BREAK
 function judgeOf(dtMs) {
   const a = Math.abs(dtMs);
@@ -119,7 +120,7 @@ function press(L, tIn) {
   const g = G, arr = g.lanes[L]; g.flash[L] = performance.now();
   let i = g.head[L]; while (i < arr.length && arr[i].state !== 'pending') i++;
   if (i >= arr.length) return;
-  const n = arr[i], dt = tIn - n.t; if (dt < -winMs()) return;       // 너무 이른 입력은 무시
+  const n = arr[i], dt = tIn - n.t; if (dt < -EARLY_ZONE) return;       // 노트와 너무 멀리 떨어진 입력은 무시 (빈 레인 연타 보호)
   const j = judgeOf(dt);
   if (n.hold) {
     if (j.brk) { n.state = 'missed'; judgeApply(j, false, dt); judgeApply(j, true, 0); }
