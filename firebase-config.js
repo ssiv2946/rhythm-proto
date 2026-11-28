@@ -6,5 +6,5 @@ window.FIREBASE_CONFIG = {
   appId: "1:441316337628:web:f70d8b8ee87754bc0c5119"
 };
 
-/* 기본 내장 채보 경로: 로컬은 'charts/', Cloudflare R2 배포 시 'https://<R2퍼블릭도메인>/charts/' 로 변경 */
-window.CHART_BASE = "https://rhythm-proto-charts.yeonwo090406.workers.dev/";
+/* 기본 내장 채보 경로: 로컬은 'charts/', Cloudflare Pages 배포 시 'https://<프로젝트>.pages.dev/' 로 변경 */
+window.CHART_BASE = "https://maxia-charts.pages.dev/";
