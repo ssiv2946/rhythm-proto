@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 
 rem === Config (change here if needed) ===
-if "%CHARTS_DIR%"=="" set "CHARTS_DIR=charts"
+if "%CHARTS_DIR%"=="" set "CHARTS_DIR=dist-charts"
 if "%INCOMING_DIR%"=="" set "INCOMING_DIR=incoming"
 if "%PAGES_PROJECT%"=="" set "PAGES_PROJECT=maxia-charts"
 

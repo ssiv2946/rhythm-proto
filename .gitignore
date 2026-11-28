@@ -8,3 +8,5 @@ incoming/
 *.ogg
 .DS_Store
 Thumbs.db
+
+.wrangler
