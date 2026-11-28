@@ -201,7 +201,7 @@ function renderResult(res, isNew, prev) {
         h('div', { class: 'jacket sm', 'data-jg': (SEL.groups[SEL.gi] || {}).gid }, h('span', null, ch.title.slice(0, 1).toUpperCase())),
         h('h2', null, ch.title), h('p', null, (ch.artist || '—')),
         h('div', { class: 'chips' }, h('em', null, ch.keys + 'K'), h('em', null, ch.version), h('em', null, lvTxt(ch))),
-        h('div', { class: 'chips s' }, h('em', null, 'SPEED ' + res.speed.toFixed(1)), h('em', null, NAME_RANDOM[res.random]), h('em', null, res.fps + ' FPS 판정'))),
+        h('div', { class: 'chips s' }, h('em', null, 'SPEED ' + res.speed.toFixed(1)), h('em', null, NAME_RANDOM[res.random]))),
       h('div', { class: 'res-m' }, ring, h('div', { class: 'score' }, h('small', null, 'SCORE'), h('b', { id: 'resScore' }, '000000')), badges,
         h('div', { class: 'combo' }, h('small', null, 'MAX COMBO'), h('b', null, String(res.maxCombo)), h('span', null, '/ ' + res.total)),
         prev && !isNew ? h('div', { class: 'prevb' }, 'BEST ' + fmtScore(prev.score)) : null),

@@ -12,16 +12,15 @@ function resize() {
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 150));
 
-/* ---------- 판정표 (프레임 기준) ----------
-   0~13 100% / ~20 90% / ~26 80% / ~33 70% / ~40 60% / ~43 50% / ~46 40% / ~49 30% / ~53 20% / ~59 10~1% / 59 초과 BREAK */
-const JTIERS = [[13, 100], [20, 90], [26, 80], [33, 70], [40, 60], [43, 50], [46, 40], [49, 30], [53, 20]];
+/* ---------- 판정표 (고정, ms 기준) ----------
+   ±42 100% / ±47 90% / ±55 80% / ±65 70% / ±77 60% / ±90 50% / ±105 40% / ±120 30% / ±135 20% / ±150 10% / ±200 1% / 200 초과 BREAK */
+const JTIERS = [[42, 100], [47, 90], [55, 80], [65, 70], [77, 60], [90, 50], [105, 40], [120, 30], [135, 20], [150, 10], [200, 1]];
 const BUCKETS = ['100%', '90%', '80%', '70%', '60%', '50%', '40%', '30%', '20%', '10%', '1%', 'BREAK'];
-const winMs = () => 60 * 1000 / S.judgeFps;            // 이 값 이상 어긋나면 BREAK
+const winMs = () => 200;                                // 이 값을 넘어 어긋나면 BREAK
 function judgeOf(dtMs) {
-  const f = Math.floor(Math.abs(dtMs) * S.judgeFps / 1000);
-  for (const [m, p] of JTIERS) if (f <= m) return { pct: p, brk: false, f };
-  if (f <= 59) return { pct: 10 - 9 * (f - 54) / 5, brk: false, f };   // 54~59프레임: 10% → 1%
-  return { pct: 0, brk: true, f };
+  const a = Math.abs(dtMs);
+  for (const [m, p] of JTIERS) if (a <= m) return { pct: p, brk: false };
+  return { pct: 0, brk: true };
 }
 function bucketIdx(j) { if (j.brk) return 11; if (j.pct >= 20) return Math.round((100 - j.pct) / 10); return j.pct >= 5.5 ? 9 : 10; }
 function judgeColor(j) { return j.brk ? '#ff3b4f' : j.pct >= 100 ? '#ffe066' : j.pct >= 80 ? '#ffc247' : j.pct >= 60 ? '#ff9a5c' : j.pct >= 30 ? '#ff6f8a' : '#f04aa8'; }
@@ -98,7 +97,7 @@ function buildResult(g) {
   const rate = g.total ? g.sumPct / g.total : 0, score = Math.round(rate * 10000), c = g.counts.slice();
   const grade = rate >= 98 ? 'S' : rate >= 90 ? 'A' : rate >= 80 ? 'B' : rate >= 70 ? 'C' : 'D';
   return { chart: g.chart, counts: c, total: g.total, rate, score, grade, maxCombo: g.maxCombo, brk: c[11],
-    perfect: c[0] === g.total, full: c[11] === 0, speed: S.speed, random: S.random, fader: S.fader, fps: S.judgeFps };
+    perfect: c[0] === g.total, full: c[11] === 0, speed: S.speed, random: S.random, fader: S.fader };
 }
 function finish() {
   const g = G; if (!g || g.ended) return; g.ended = true;

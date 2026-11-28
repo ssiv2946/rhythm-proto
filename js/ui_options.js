@@ -84,15 +84,13 @@ function ctrlFader(def, row) {
 }
 function ctrlButton(label, fn) { return h('div', { class: 'ctl' }, h('button', { class: 'btn pri', onclick: fn }, label)); }
 
-/* 판정표 (8번 이미지): 프레임 → 판정 % → 현재 FPS 기준 ms */
+/* 판정표 (고정): 판정 % → 허용 오차(ms) */
 function ctrlJTable() {
-  const fps = S.judgeFps, edges = [[0, 13, '100%', '#ffc400'], [14, 20, '90%', '#ffb81c'], [21, 26, '80%', '#ffaa2a'], [27, 33, '70%', '#fd9b30'], [34, 40, '60%', '#fb8a4a'], [41, 43, '50%', '#f9775f'], [44, 46, '40%', '#f76477'], [47, 49, '30%', '#f4528c'], [50, 53, '20%', '#f23f9b'], [54, 59, '10~1%', '#ef3aa6'], [60, null, 'BREAK', '#c00018']];
+  const edges = [[42, '100%', '#ffc400'], [47, '90%', '#ffb81c'], [55, '80%', '#ffaa2a'], [65, '70%', '#fd9b30'], [77, '60%', '#fb8a4a'], [90, '50%', '#f9775f'], [105, '40%', '#f76477'], [120, '30%', '#f4528c'], [135, '20%', '#f23f9b'], [150, '10%', '#ef3aa6'], [200, '1%', '#e0289a'], [null, 'BREAK', '#c00018']];
   const box = h('div', { class: 'ctl jtable' });
-  box.append(h('div', { class: 'jt head' }, h('span', null, '프레임'), h('span', null, '판정'), h('span', null, '시간 (±, ' + fps + 'FPS)')));
-  for (const [lo, hi, lab, col] of edges) {
-    const ms = hi == null ? '≥ ' + (60 * 1000 / fps).toFixed(0) + ' ms' : '< ' + ((hi + 1) * 1000 / fps).toFixed(0) + ' ms';
-    box.append(h('div', { class: 'jt', style: { background: col } }, h('span', null, hi == null ? '> 59' : lo + ' ~ ' + hi), h('b', null, lab), h('span', null, ms)));
-  }
+  box.append(h('div', { class: 'jt head' }, h('span', null, '판정'), h('span', null, '허용 오차')));
+  for (const [ms, lab, col] of edges)
+    box.append(h('div', { class: 'jt', style: { background: col } }, h('b', null, lab === 'BREAK' ? 'BREAK' : 'MAX ' + lab), h('span', null, ms == null ? 'EARLY −200 ms 이전 / LATE +200 ms 이후' : '±' + ms + ' ms')));
   return box;
 }
 
@@ -109,8 +107,7 @@ const ROWS = [
   { id: 'elMode', main: 'play', sub: 'judge', t: 'EARLY/LATE 표시', d: 'EARLY/LATE를 문자나 막대로 표시합니다.', type: 'seg', key: 'elMode', opts: [['off', '끄기'], ['text', '문자'], ['bar', '막대'], ['both', '문자 + 막대']] },
   { id: 'elThresh', main: 'play', sub: 'judge', t: 'EARLY/LATE 표시 기준', d: '표시 기준만 조절하며 실제 판정 범위는 유지합니다.\n←→ 세부 조절 · Shift+←→ 10배 조절', type: 'slider', key: 'elThresh', min: 0, max: 80, step: 1, fmt: v => v + ' ms' },
   { id: 'tracker', main: 'play', sub: 'judge', t: '판정 트래커', d: '실시간 판정·정확도의 표시 위치를 선택합니다.', type: 'seg', key: 'tracker', opts: [['off', '끄기'], ['out', '패널 밖'], ['in-all', '패널 안: 모두'], ['in-judge', '패널 안: 판정'], ['in-acc', '패널 안: 정확도'], ['both', '패널 안 + 밖']] },
-  { id: 'judgeFps', main: 'play', sub: 'judge', t: '판정 기준 FPS', d: '판정표(프레임 단위)를 시간으로 바꾸는 기준입니다. 값이 클수록 판정이 엄격해져요.', type: 'cycle', key: 'judgeFps', opts: [[60, '60 FPS'], [120, '120 FPS'], [144, '144 FPS'], [240, '240 FPS']], after: () => { if (gp.sub === 'judge') renderContent(); } },
-  { id: 'jtable', main: 'play', sub: 'judge', t: '판정표', d: '프레임 기준 판정 범위입니다. (0~13프레임 100% … 59 초과 BREAK)', type: 'jtable', tall: true, nonav: true },
+  { id: 'jtable', main: 'play', sub: 'judge', t: '판정표', d: '고정된 판정 범위입니다. (±42ms 100% … ±200ms 1%, 그 밖은 BREAK)', type: 'jtable', tall: true, nonav: true },
   // PLAY / SYNC
   { id: 'offset', main: 'play', sub: 'sync', t: '싱크', d: '소리와 노트의 어긋남을 맞춥니다. 값이 클수록 노트가 늦게 도착해요.\n←→ 1ms · Shift+←→ 10ms', type: 'slider', key: 'offset', min: -300, max: 300, step: 1, fmt: v => (v > 0 ? '+' : '') + v + ' ms' },
   { id: 'calib', main: 'play', sub: 'sync', t: '싱크 자동 보정', d: '소리에 맞춰 12번 탭하면 싱크 값을 추천해 줍니다.', type: 'button', label: '보정 시작', fn: () => runCalib(() => { if (isShown('#gp')) renderContent(); }) },
