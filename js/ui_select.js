@@ -93,7 +93,7 @@ function showSelect() {
 }
 
 function renderSelect() {
-  const root = $('#select'), keep = $('.song-list', root) ? $('.song-list', root).scrollTop : 0;
+  const root = $('#select'), keep = $('.song-list', root) ? $('.song-list', root).scrollTop : 0, keepX = $('.sortbar', root) ? $('.sortbar', root).scrollLeft : undefined;
   root.innerHTML = '';
   const g = curGroup(), ch = curChart();
   setTheme(themeOf(g));
@@ -112,6 +112,15 @@ function renderSelect() {
   /* 곡 리스트 */
   const sortBar = h('div', { class: 'sortbar' }, h('small', null, '정렬'), SORTS.map(([k, n]) => h('button', { class: 'sb' + (S.sortBy === k ? ' on' : ''), onclick: () => setSort(k) }, n)),
     h('small', { class: 'sep' }, '키'), [0, ...(SEL.allKeys || [])].map(k => h('button', { class: 'sb' + ((S.keyFilter || 0) === k ? ' on' : ''), onclick: () => setKeyFilter(k) }, k ? k + 'K' : 'ALL')));
+  /* 키 필터 줄: 마우스 휠·드래그로 가로 스크롤, 선택된 키는 보이는 위치로 */
+  sortBar.addEventListener('wheel', e => { if (sortBar.scrollWidth > sortBar.clientWidth) { sortBar.scrollLeft += e.deltaY || e.deltaX; e.preventDefault(); } }, { passive: false });
+  sortBar.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse') return;
+    const x0 = e.clientX, l0 = sortBar.scrollLeft; let moved = false;
+    const mv = ev => { if (Math.abs(ev.clientX - x0) > 4) { moved = true; sortBar.classList.add('drag'); } if (moved) sortBar.scrollLeft = l0 - (ev.clientX - x0); };
+    const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); sortBar.classList.remove('drag'); if (moved) { const stop = ev => { ev.stopPropagation(); ev.preventDefault(); }; sortBar.addEventListener('click', stop, { capture: true, once: true }); } };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+  });
   const list = h('div', { class: 'song-list' });
   if (S.sortBy === 'level') {
     levelRows().forEach(r => {
@@ -160,6 +169,7 @@ function renderSelect() {
   root.append(top, h('main', { class: 'sel-main' }, h('div', { class: 'list-wrap' }, sortBar, list), det), foot);
   const nl = $('.song-list', root); nl.scrollTop = keep; nl.addEventListener('scroll', onListScroll, { passive: true });
   const on = $('.song.on', nl); if (on) on.scrollIntoView({ block: 'nearest' });
+  { const sb = $('.sortbar', root); if (sb) { if (keepX !== undefined) sb.scrollLeft = keepX; else { const kb = [...sb.querySelectorAll('.sb.on')].pop(); if (kb) sb.scrollLeft = Math.max(0, kb.offsetLeft - sb.clientWidth / 2 + kb.offsetWidth / 2); } } }
   root.classList.toggle('pv', PV.playing);
   root.classList.toggle('hasbg', !!(g && IMG.get(g.gid)));
   if (g && IMG.get(g.gid)) root.style.setProperty('--bgimg', 'url("' + IMG.get(g.gid) + '")');
