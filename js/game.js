@@ -146,6 +146,7 @@ function press(L, tIn) {
     m.state = 'missed'; const mj = { pct: 0, brk: true }; judgeApply(mj, false, 0); if (m.hold) judgeApply(mj, true, 0);
   }
   if (DBG) { (g.dbg = g.dbg || []).push(`L${L} dt${dt >= 0 ? '+' : ''}${Math.round(dt)} skip${bi - g.head[L]}`); if (g.dbg.length > 12) g.dbg.shift(); }
+  n.pr = true;                                                           // 직접 누른 노트(너무 이르거나 늦어 BREAK여도 회색으로 남기지 않고 사라지게)
   const j = judgeOf(dt);
   if (n.hold) {
     if (j.brk) { n.state = 'missed'; judgeApply(j, false, dt); judgeApply(j, true, 0); }
@@ -392,7 +393,7 @@ function drawPlayfield(c, W, H, g, t, opt) {
     const arr = g.lanes[L], x0 = left + L * laneW, ck = laneColor(K, L), col = NOTE_COL[ck];
     for (let i = g.drawStart[L]; i < arr.length; i++) {
       const n = arr[i]; if (n.t - t > ap + 120) break;
-      if (n.state === 'hit') continue;
+      if (n.state === 'hit' || (n.pr && n.state === 'missed')) continue;
       const dim = n.state === 'missed' || n.state === 'broken', hold = n.state === 'holding';
       let yh = yOf(n.t);
       const fa = hold ? 1 : fadeA(clamp(yh, 0, judgeY));
