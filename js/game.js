@@ -13,12 +13,12 @@ window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 150));
 
 /* ---------- 판정표 (고정, ms 기준) ----------
-   ±42 100% / ±47 90% / ±55 80% / ±65 70% / ±77 60% / ±90 50% / ±105 40% / ±120 30% / ±135 20% / ±150 10% / ±200 1% / 200 초과 BREAK */
-const JTIERS = [[42, 100], [47, 90], [55, 80], [65, 70], [77, 60], [90, 50], [105, 40], [120, 30], [135, 20], [150, 10], [200, 1]];
+   ±42 100% / ±66 90% / ±90 80% / ±114 70% / ±138 60% / ±150 50% / ±162 40% / ±174 30% / ±186 20% / ±198 10% / ±220 1% / 220 초과 BREAK */
+const JTIERS = [[42, 100], [66, 90], [90, 80], [114, 70], [138, 60], [150, 50], [162, 40], [174, 30], [186, 20], [198, 10], [220, 1]];
 const BUCKETS = ['100%', '90%', '80%', '70%', '60%', '50%', '40%', '30%', '20%', '10%', '1%', 'BREAK'];
-const EARLY_ZONE = 400;                                 // 노트보다 200~400ms 일찍 누르면 EARLY BREAK, 그보다 이르면 무시
+const EARLY_ZONE = 420;                                 // 노트보다 220~420ms 일찍 누르면 EARLY BREAK, 그보다 이르면 무시
 const DENSE_K = 0.8, DENSE_MIN = 70;                      // 밀집 구간: 판정 폭 = 앞뒤 간격의 80% (최소 ±70ms)
-const winMs = () => 200;                                // 이 값을 넘어 어긋나면 BREAK
+const winMs = () => 220;                                // 이 값을 넘어 어긋나면 BREAK
 function judgeOf(dtMs) {
   const a = Math.abs(dtMs);
   for (const [m, p] of JTIERS) if (a <= m) return { pct: p, brk: false };
@@ -80,7 +80,7 @@ async function startSong(chart) {
   const lanes = Array.from({ length: K }, () => []);
   notes.forEach(n => lanes[n.lane].push(n));
   lanes.forEach(a => a.sort((x, y) => x.t - y.t));
-  /* 밀도 적응형 판정 폭: 같은 레인의 앞뒤 노트 간격이 좁으면 늦음(MISS) 기준을 줄여, 하나 틀려도 뒤 노트가 연쇄로 틀리지 않게 함 (간격 넓으면 기존 ±200ms) */
+  /* 밀도 적응형 판정 폭: 같은 레인의 앞뒤 노트 간격이 좁으면 늦음(MISS) 기준을 줄여, 하나 틀려도 뒤 노트가 연쇄로 틀리지 않게 함 (간격 넓으면 기존 ±220ms) */
   lanes.forEach(a => a.forEach((n, i) => {
     const gp = i > 0 ? n.t - (a[i - 1].end || a[i - 1].t) : 1e9, gn = i < a.length - 1 ? a[i + 1].t - (n.end || n.t) : 1e9;
     n.w = Math.min(winMs(), Math.max(DENSE_MIN, DENSE_K * Math.min(gp, gn)));
@@ -135,7 +135,7 @@ function press(L, tIn) {
   let bi = -1, bd = Infinity;
   for (let i = g.head[L]; i < arr.length; i++) {
     const m = arr[i]; if (m.state !== 'pending') continue;
-    if (tIn - m.t >= (m.w || 200)) continue;                              // 이미 자기 판정 폭을 지난 노트는 후보에서 제외(곧 MISS 처리)
+    if (tIn - m.t >= (m.w || 220)) continue;                              // 이미 자기 판정 폭을 지난 노트는 후보에서 제외(곧 MISS 처리)
     const d = Math.abs(tIn - m.t);
     if (d < bd - (bi >= 0 ? 20 : 0)) { bd = d; bi = i; } else if (m.t > tIn) break;   // 애매할 땐 앞 노트 우선(뒤 노트가 20ms 넘게 더 가까울 때만 건너뜀)          // 시간순이므로 멀어지기 시작하면 중단
   }
