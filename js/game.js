@@ -78,7 +78,7 @@ async function startSong(chart) {
     down: Array.from({ length: K }, () => new Set()), flash: new Array(K).fill(-1e9),
     counts: new Array(12).fill(0), sumPct: 0, done: 0, total: notes.length + holds, combo: 0, maxCombo: 0, comboT: 0, pop: null, hits: [],
     paused: false, ended: false, count: 0, pauseT: 0, buf, src: null, t0: 0, speedPop: -1e9,
-    endTime: Math.max(...notes.map(n => n.hold ? n.end : n.t)) + 1600, keymap: activeKeys(K) };
+    endTime: Math.max(Math.max(...notes.map(n => n.hold ? n.end : n.t)) + 1600, buf.duration * 1000 + 500) /* 노트가 끝나도 곡이 끝날 때까지 진행 */, keymap: activeKeys(K) };
   if (chart.img) chart.img().then(u => { if (u && G && G.chart === chart) { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { if (G && G.chart === chart) G.bgImg = im; }; im.src = u; } });
   show('#select', false); show('#result', false); show('#game'); resize(); audio();
   const src = AC.createBufferSource(); src.buffer = buf; src.connect(bgmBus);
@@ -341,16 +341,21 @@ function drawPlayfield(c, W, H, g, t, opt) {
         if (bot > top) { c.fillStyle = hold ? 'rgba(255,255,255,0.55)' : ck === 'blue' ? 'rgba(70,217,255,0.38)' : 'rgba(190,200,255,0.34)'; rr(c, x0 + laneW * 0.2, top, laneW * 0.6, bot - top, 6); c.fill(); }
       }
       if (yh > -nh && yh < H + nh) {
-        if (hold && !low) { c.shadowColor = '#fff'; c.shadowBlur = 14; }
+        if (hold && !low) {            // shadowBlur는 태블릿에서 매우 무거워서, 겹친 반투명 사각형으로 빛 번짐을 흉내
+          const ga = c.globalAlpha; c.fillStyle = '#fff';
+          c.globalAlpha = ga * 0.14; rr(c, x0 - 1, yh - nh - 7, laneW + 2, nh + 14, nh * 0.6); c.fill();
+          c.globalAlpha = ga * 0.22; rr(c, x0 + 1, yh - nh - 3.5, laneW - 2, nh + 7, nh * 0.5); c.fill(); c.globalAlpha = ga;
+        }
         c.fillStyle = col[0]; rr(c, x0 + 3, yh - nh, laneW - 6, nh, nh * 0.35); c.fill();
         c.fillStyle = col[1]; rr(c, x0 + 3, yh - nh * 0.28, laneW - 6, nh * 0.28, nh * 0.2); c.fill();
-        c.shadowBlur = 0;
       }
       c.globalAlpha = 1;
     }
   }
   // 판정선
-  c.save(); if (!low) { c.shadowColor = TH.ac; c.shadowBlur = 14; } c.fillStyle = TH.ac; c.fillRect(left, judgeY - 2, pw, 4); c.restore();
+  c.save(); c.fillStyle = TH.ac;
+  if (!low) { c.globalAlpha = 0.12; c.fillRect(left, judgeY - 9, pw, 18); c.globalAlpha = 0.22; c.fillRect(left, judgeY - 5, pw, 10); c.globalAlpha = 1; }
+  c.fillRect(left, judgeY - 2, pw, 4); c.restore();
   if (!opt.preview) drawHUD(c, W, H, g, t, L0, now);
   drawIndicators(c, W, H, g, L0, now);
   if (!opt.preview) {
