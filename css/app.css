@@ -265,3 +265,31 @@ input.vert::-webkit-slider-thumb{margin-left:-6px}
 #result{justify-content:flex-start;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 #result>:first-child{margin-top:auto}#result>:last-child{margin-bottom:auto}
 #result>*{flex:none}
+
+/* ===== 일시정지·결과창을 메인 화면과 같은 스타일로 (유리 패널·둥근 타일·곡 그림 배경) ===== */
+#ovPause{place-items:center;background:radial-gradient(900px 600px at 50% 0,color-mix(in srgb,var(--a2) 22%,transparent),transparent 70%),color-mix(in srgb,var(--d5) 78%,transparent);backdrop-filter:blur(10px) brightness(.7)}
+.pz-wrap{width:min(460px,94vw);max-height:96%;padding:20px;gap:12px;border-radius:20px;background:color-mix(in srgb,var(--d4) 78%,transparent);border:1px solid rgba(255,255,255,.14);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.pz-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:0 2px}
+.pz-brand{font:900 14px system-ui;letter-spacing:4px;opacity:.85}
+.pz-title{font:900 clamp(22px,5vw,30px)/1 system-ui;letter-spacing:.3em;text-shadow:none;padding:0}.pz-title::after{display:none}
+.pz-info{display:flex;align-items:center;gap:14px;padding:10px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
+.pz-info .jacket{width:72px;height:72px;font-size:30px;border-radius:12px;flex:none}
+.pz-meta{min-width:0;flex:1}.pz-meta b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pz-meta small{display:block;opacity:.65;font-size:12px}
+.pz-meta .chips{justify-content:flex-start;margin-top:6px}
+.pz-it,.pz-row{border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);transform:none;letter-spacing:.08em;font-size:clamp(14px,3.4vw,16px)}
+.pz-it>*,.pz-row>*{transform:none}
+.pz-it.on,.pz-row.on{background:var(--a2);border-color:transparent;color:#000}
+.pz-it:first-child{min-height:54px;font-size:clamp(16px,3.8vw,19px);font-weight:900;letter-spacing:.2em}
+.pz-row{background:rgba(255,255,255,.06)}
+@media (max-height:520px){.pz-info{display:none}.pz-wrap{padding:12px;gap:8px}}
+/* 결과창 */
+#result.hasbg{background:var(--d5)}
+.res-top{width:min(1040px,100%);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-radius:14px;background:color-mix(in srgb,var(--d4) 60%,transparent);border:1px solid rgba(255,255,255,.12)}
+.res-top .brand b{font-size:20px;letter-spacing:4px}.res-top .brand span{font-size:11px;letter-spacing:3px;opacity:.7;margin-left:8px}
+.res-sub{font-size:12px;opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.res-card{gap:12px;background:none;border:0;box-shadow:none;border-radius:0;overflow:visible}
+.res-l,.res-m,.res-r{border:1px solid rgba(255,255,255,.12)!important;border-radius:16px;background:color-mix(in srgb,var(--d4) 66%,transparent)}
+.res-l{background:linear-gradient(180deg,color-mix(in srgb,var(--g1) 55%,transparent),color-mix(in srgb,var(--d4) 66%,transparent))}
+.res-btns{width:min(1040px,100%);gap:10px}.res-btns .btn{flex:1;padding:14px;border-radius:14px;font-weight:800;letter-spacing:.15em;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#fff}
+.res-btns .btn.pri{flex:2;background:var(--a2);border-color:transparent;color:#000;font-weight:900;letter-spacing:.3em}
+@media (max-width:900px){.res-card{grid-template-columns:1fr}.res-sub{display:none}}

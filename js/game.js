@@ -238,12 +238,19 @@ function pzKey(e) {
   else if (c === S.fn.slower) { e.preventDefault(); changeSpeed(S.speed - 0.5); }
   else if (c === S.fn.faster) { e.preventDefault(); changeSpeed(S.speed + 0.5); }
 }
+function fillPauseInfo() {
+  const g = G, box = $('#pzInfo'); if (!box || !g) return; const ch = g.chart, grp = SEL.groups.find(x => x.charts.includes(ch)) || SEL.groups[SEL.gi];
+  box.innerHTML = '';
+  const jk = h('div', { class: 'jacket sm', 'data-jg': grp && grp.gid }, h('span', null, (ch.title || '?').slice(0, 1).toUpperCase()));
+  box.append(jk, h('div', { class: 'pz-meta' }, h('b', null, ch.title), h('small', null, ch.artist || '—'), h('div', { class: 'chips' }, h('em', null, ch.keys + 'K'), h('em', null, ch.version), h('em', null, lvTxt(ch)))));
+  if (grp) groupImg(grp).then(u => { if (u) paintImg(jk, u); });
+}
 function pauseGame() {
   const g = G; if (!g || g.paused || g.ended) return;
   g.pauseT = nowT(); g.paused = true;
   g.down.forEach((s, L) => { if (g.holding[L]) { g.holding[L].state = 'broken'; g.holding[L] = null; judgeApply({ pct: 0, brk: true }, true, 0); } s.clear(); });
   try { AC.suspend(); } catch (e) {}
-  pzI = 0; refreshPause(); show('#ovPause');
+  pzI = 0; fillPauseInfo(); refreshPause(); show('#ovPause');
 }
 function resumeGame() {
   const g = G; if (!g || !g.paused || !isShown('#ovPause')) return;

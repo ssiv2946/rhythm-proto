@@ -196,6 +196,7 @@ function renderResult(res, isNew, prev) {
     res.perfect ? h('span', { class: 'bd gold' }, 'ALL 100%') : res.full ? h('span', { class: 'bd' }, 'FULL COMBO') : null,
     isNew ? h('span', { class: 'bd new' }, 'NEW RECORD') : null);
   root.append(
+    h('div', { class: 'res-top' }, h('div', { class: 'brand' }, h('b', null, 'MAXIA'), h('span', null, 'RESULT')), h('div', { class: 'res-sub' }, ch.title + '  ·  ' + ch.version)),
     h('div', { class: 'res-card' },
       h('div', { class: 'res-l' },
         h('div', { class: 'jacket sm', 'data-jg': (SEL.groups[SEL.gi] || {}).gid }, h('span', null, ch.title.slice(0, 1).toUpperCase())),
