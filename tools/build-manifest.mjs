@@ -25,6 +25,7 @@ const lvSrc = chartSrc.slice(chartSrc.indexOf('function fileLevel'), chartSrc.in
 const lvCtx = { clamp: (v, a, b) => Math.min(b, Math.max(a, v)) };
 vm.runInNewContext(lvSrc + ';this.fileLevel=fileLevel;this.computeLevel=computeLevel;', lvCtx);
 
+//   별도 Pages 프로젝트로 곡만 올릴 때:  node tools/build-manifest.mjs dist-charts --osz incoming --cors
 //   .osz를 그대로 넣고 싶다면:  node tools/build-manifest.mjs charts --osz incoming
 //     incoming/ 안의 *.osz를 charts/<곡ID>/ 로 풀고(이미 풀린 곡은 건너뜀, --force면 다시 풂) manifest까지 만들어요.
 //     곡ID는 파일명 앞의 숫자(예: "1276702 Eve - ….osz" → 1276702), 없으면 파일명을 영숫자로 바꾼 값이에요.
@@ -135,6 +136,7 @@ for (const d of fs.readdirSync(root, { withFileTypes: true }).filter(e => e.isDi
 }
 for (const d of fs.existsSync(root) ? fs.readdirSync(root, { withFileTypes: true }).filter(e => e.isDirectory()) : [])
   for (const f of fs.readdirSync(path.join(root, d.name))) if (fs.statSync(path.join(root, d.name, f)).size > 25 * 1024 * 1024) warn.push(`${d.name}/${f}: 25MiB 초과 — Cloudflare Pages는 파일당 25MiB까지만 올라가요`);
+if (flag('--cors')) fs.writeFileSync(path.join(root, '_headers'), '/*\n  Access-Control-Allow-Origin: *\n  Cache-Control: public, max-age=86400\n/manifest.json\n  Cache-Control: public, max-age=300\n');
 fs.writeFileSync(out, JSON.stringify(sets, null, 1) + '\n');
 console.log(`manifest.json: 곡 ${sets.length}개 / 채보 ${nCharts}개 → ${out}`);
 for (const w of warn) console.warn('  ! ' + w);
