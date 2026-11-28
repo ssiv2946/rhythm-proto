@@ -331,3 +331,10 @@ input.vert::-webkit-slider-thumb{margin-left:-6px}
 }
 #ovPause .pz-menu,#ovPause .pz-set,#ovPause .pz-info{position:relative;z-index:1}
 @media (max-height:520px){#ovPause .pz-tip{display:none}#ovPause .pz-wrap{padding-top:6px}#ovPause .pz-it,#ovPause .pz-it:first-child{min-height:34px;font-size:16px}#ovPause .pz-ctl button{height:28px}}
+
+/* 스킨 선택 칸 */
+.skins{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;width:100%}
+.skin{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;border-radius:10px;border:2px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#fff;transition:.12s}
+.skin canvas{width:100%;max-width:64px;height:auto;aspect-ratio:1;border-radius:6px;display:block}
+.skin small{font:700 10px system-ui;letter-spacing:.06em;opacity:.8;white-space:nowrap}
+.skin.on{border-color:var(--a2);background:color-mix(in srgb,var(--a2) 22%,transparent);box-shadow:0 0 12px color-mix(in srgb,var(--a2) 45%,transparent)}

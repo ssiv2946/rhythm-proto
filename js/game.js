@@ -338,27 +338,29 @@ function drawBackdrop(c, W, H, g, br, low) {
 /* DJMAX 스타일 틀: 어두운 레인판 + 양옆 네온 기둥 + 판정선 아래 키 패드 영역 (직접 그린 단순한 모양) */
 function drawDjmaxFrame(c, W, H, g, L0, now, po) {
   const { laneW, pw, left, judgeY } = L0, K = g.K, pil = Math.max(10, laneW * 0.42), pad = Math.max(6, laneW * 0.08);
+  const gp = getGear().p, ac = gp.stripe || TH.ac, padOn = gp.pad || ac;
   c.save();
   // 레인판 뒤를 어둡게
-  c.globalAlpha = 0.55 + 0.35 * po; c.fillStyle = '#02030a'; c.fillRect(left, 0, pw, H);
+  c.globalAlpha = 0.55 + 0.35 * po; c.fillStyle = gp.plate; c.fillRect(left, 0, pw, H);
   c.globalAlpha = 1;
   // 양옆 기둥 + 네온 줄
   for (const sx of [left - pil, left + pw]) {
-    const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, 'rgba(18,20,34,.92)'); gr.addColorStop(1, 'rgba(8,9,18,.96)');
+    const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, gp.pil[0]); gr.addColorStop(1, gp.pil[1]);
     c.fillStyle = gr; c.fillRect(sx, 0, pil, H);
-    c.fillStyle = TH.ac; c.globalAlpha = 0.85; c.fillRect(sx + (sx < left ? pil * 0.62 : pil * 0.3), H * 0.05, Math.max(2, pil * 0.08), judgeY - H * 0.1); c.globalAlpha = 1;
+    c.fillStyle = ac; c.globalAlpha = 0.85; c.fillRect(sx + (sx < left ? pil * 0.62 : pil * 0.3), H * 0.05, Math.max(2, pil * 0.08), judgeY - H * 0.1); c.globalAlpha = 1;
+    if (gp.stripe2) { c.fillStyle = gp.stripe2; c.globalAlpha = 0.7; c.fillRect(sx + (sx < left ? pil * 0.3 : pil * 0.62), H * 0.1, Math.max(1.5, pil * 0.05), judgeY - H * 0.2); c.globalAlpha = 1; }
   }
   // 판정선 아래: 키 패드 영역
   const top = judgeY + 6, h = H - top; if (h > 12) {
     const gr = c.createLinearGradient(0, top, 0, H); gr.addColorStop(0, 'rgba(12,14,26,.96)'); gr.addColorStop(1, 'rgba(4,5,12,.98)');
     c.fillStyle = gr; c.fillRect(left - pil, top, pw + pil * 2, h);
-    c.fillStyle = TH.ac; c.globalAlpha = 0.55; c.fillRect(left - pil, top, pw + pil * 2, 2); c.globalAlpha = 1;
+    c.fillStyle = ac; c.globalAlpha = 0.55; c.fillRect(left - pil, top, pw + pil * 2, 2); c.globalAlpha = 1;
     const ph = Math.min(h * 0.62, laneW * 1.15), py = top + (h - ph) * 0.38;
     for (let L = 0; L < K; L++) {
       const x = left + L * laneW + pad, w = laneW - pad * 2, down = g.down[L].size > 0, age = now - g.flash[L], a = down ? 1 : age < 140 ? 1 - age / 140 : 0;
-      c.fillStyle = 'rgba(255,255,255,0.06)'; rr(c, x, py, w, ph, Math.min(10, w * 0.2)); c.fill();
-      if (a > 0) { c.globalAlpha = 0.25 + 0.65 * a; c.fillStyle = TH.ac; rr(c, x, py, w, ph, Math.min(10, w * 0.2)); c.fill(); c.globalAlpha = 1; }
-      c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 1.5; rr(c, x, py, w, ph, Math.min(10, w * 0.2)); c.stroke();
+      c.fillStyle = 'rgba(255,255,255,0.06)'; gearPadPath(c, gp.shape, x, py, w, ph); c.fill();
+      if (a > 0) { c.globalAlpha = 0.25 + 0.65 * a; c.fillStyle = padOn; gearPadPath(c, gp.shape, x, py, w, ph); c.fill(); c.globalAlpha = 1; }
+      c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 1.5; gearPadPath(c, gp.shape, x, py, w, ph); c.stroke();
     }
   }
   c.restore();
@@ -383,14 +385,15 @@ function drawPlayfield(c, W, H, g, t, opt) {
   }
   c.strokeStyle = 'rgba(255,255,255,0.13)'; c.lineWidth = 1; c.beginPath();
   for (let L = 0; L <= K; L++) { const x = Math.round(left + L * laneW) + 0.5; c.moveTo(x, 0); c.lineTo(x, H); } c.stroke();
-  c.strokeStyle = TH.acL; c.globalAlpha = po * 0.6; c.lineWidth = 2; c.beginPath(); c.moveTo(left, 0); c.lineTo(left, H); c.moveTo(left + pw, 0); c.lineTo(left + pw, H); c.stroke();
+  c.strokeStyle = getGear().p.stripe || TH.acL; c.globalAlpha = po * 0.6; c.lineWidth = 2; c.beginPath(); c.moveTo(left, 0); c.lineTo(left, H); c.moveTo(left + pw, 0); c.lineTo(left + pw, H); c.stroke();
   c.restore();
   // 노트 (+페이더)
   const nh = clamp(laneW * 0.2, 12, 26), yOf = nt => judgeY - (nt - t) / ap * judgeY;
   const FL = S.faderLen / 100, FF = Math.max(0.001, S.faderFeather / 100 * 0.5);
   const fadeA = y => { if (S.fader === 'none') return 1; const p = y / judgeY; return S.fader === 'in' ? clamp((p - FL) / FF, 0, 1) : clamp((1 - FL - p) / FF, 0, 1); };
+  const nsk = getNoteSkin();
   for (let L = 0; L < K; L++) {
-    const arr = g.lanes[L], x0 = left + L * laneW, ck = laneColor(K, L), col = NOTE_COL[ck];
+    const arr = g.lanes[L], x0 = left + L * laneW, ck = laneColor(K, L), col = nsk[ck];
     for (let i = g.drawStart[L]; i < arr.length; i++) {
       const n = arr[i]; if (n.t - t > ap + 120) break;
       if (n.state === 'hit' || (n.pr && n.state === 'missed')) continue;
@@ -410,14 +413,13 @@ function drawPlayfield(c, W, H, g, t, opt) {
           c.globalAlpha = ga * 0.14; rr(c, x0 - 1, yh - nh - 7, laneW + 2, nh + 14, nh * 0.6); c.fill();
           c.globalAlpha = ga * 0.22; rr(c, x0 + 1, yh - nh - 3.5, laneW - 2, nh + 7, nh * 0.5); c.fill(); c.globalAlpha = ga;
         }
-        c.fillStyle = col[0]; rr(c, x0 + 3, yh - nh, laneW - 6, nh, nh * 0.35); c.fill();
-        c.fillStyle = col[1]; rr(c, x0 + 3, yh - nh * 0.28, laneW - 6, nh * 0.28, nh * 0.2); c.fill();
+        drawNoteShape(c, nsk.style, x0 + 3, yh, laneW - 6, nh, col);
       }
       c.globalAlpha = 1;
     }
   }
   // 판정선
-  c.save(); c.fillStyle = TH.ac;
+  c.save(); c.fillStyle = getGear().p.line || getGear().p.stripe || TH.ac;
   if (!low) { c.globalAlpha = 0.12; c.fillRect(left, judgeY - 9, pw, 18); c.globalAlpha = 0.22; c.fillRect(left, judgeY - 5, pw, 10); c.globalAlpha = 1; }
   c.fillRect(left, judgeY - 2, pw, 4); c.restore();
   if (!opt.preview) drawHUD(c, W, H, g, t, L0, now);

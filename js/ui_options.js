@@ -82,6 +82,16 @@ function ctrlFader(def, row) {
   row._step = dir => { const o = ['none', 'in', 'out']; S.fader = o[(o.indexOf(S.fader) + dir + 3) % 3]; draw(); changed(def); };
   draw(); return wrap;
 }
+/* 스킨 선택: 작은 미리보기 칸 그리드 (오른쪽 미리보기 화면에 바로 반영) */
+function ctrlSkin(def, row) {
+  const list = def.kind === 'gear' ? GEAR_SKINS : NOTE_SKINS, box = h('div', { class: 'ctl skins' });
+  const draw = () => { box.innerHTML = ''; for (const sk of list) {
+    const on = S[def.key] === sk.id;
+    box.append(h('button', { class: 'skin' + (on ? ' on' : ''), title: sk.name, onclick: () => { S[def.key] = sk.id; draw(); changed(def); } }, skinThumb(def.kind, sk, 64), h('small', null, sk.name)));
+  } };
+  row._step = dir => { const i = Math.max(0, list.findIndex(x => x.id === S[def.key])); S[def.key] = list[(i + dir + list.length) % list.length].id; draw(); changed(def); };
+  draw(); return box;
+}
 function ctrlButton(label, fn) { return h('div', { class: 'ctl' }, h('button', { class: 'btn pri', onclick: fn }, label)); }
 
 /* 판정표 (고정): 판정 % → 허용 오차(ms) */
@@ -117,6 +127,8 @@ const ROWS = [
   { id: 'panelAlign', main: 'visual', sub: 'screen', t: '패널 정렬', d: '플레이 패널의 위치입니다.', type: 'seg', key: 'panelAlign', opts: [['center', 'CENTER'], ['left', 'LEFT'], ['right', 'RIGHT']] },
   { id: 'bgBright', main: 'visual', sub: 'screen', t: '배경 밝기 (BGA)', d: '배경 연출의 밝기입니다. 플레이 중 F3/F4로도 조절해요.', type: 'slider', key: 'bgBright', min: 0, max: 100, step: 5, fmt: v => v + '%' },
   { id: 'fullscreen', main: 'visual', sub: 'screen', t: '전체 화면', d: '브라우저 전체화면을 켜고 끕니다.', type: 'button', label: '전체화면 전환', fn: toggleFullscreen },
+  { id: 'gearSkin', main: 'visual', sub: 'skin', t: '기어 스킨', d: '레인판 틀(기둥·네온 줄·키 패드·판정선) 모양입니다. DJMAX 화면 스타일에서 가장 크게 바뀌어요.\n←→ 이전/다음 스킨', type: 'skinpick', kind: 'gear', key: 'gearSkin', tall: true },
+  { id: 'noteSkin', main: 'visual', sub: 'skin', t: '노트 스킨', d: '노트 모양과 색입니다. 레인 색상(흰/파랑) 배치는 그대로 따라가요.\n←→ 이전/다음 스킨', type: 'skinpick', kind: 'note', key: 'noteSkin', tall: true },
   { id: 'panelOpacity', main: 'visual', sub: 'panel', t: '패널 투명도', d: '레인 배경의 투명도입니다. 노트는 그대로 보여요.', type: 'slider', key: 'panelOpacity', min: 0, max: 100, step: 5, fmt: v => v + '%' },
   { id: 'indicators', main: 'visual', sub: 'indicator', t: '인디케이터 위치', d: '켜져 있는 콤보·판정·EARLY/LATE·트래커의 높이 조절 (화면 아래에서부터, 1080 기준)', type: 'indicators', tall: true, nonav: true },
   { id: 'comboAnim', main: 'visual', sub: 'indicator', t: '콤보 애니메이션', d: 'NEW: 차분하게 · OLD: 역동적으로', type: 'seg', key: 'comboAnim', opts: [['new', 'NEW'], ['old', 'OLD']] },
@@ -158,6 +170,7 @@ function buildControl(def, row) {
     case 'fader': return ctrlFader(def, row);
     case 'button': return ctrlButton(def.label, def.fn);
     case 'jtable': return ctrlJTable();
+    case 'skinpick': return ctrlSkin(def, row);
     case 'indicators': return ctrlIndicators();
     case 'lane': return ctrlLane();
     case 'keys': return ctrlKeys(def.K);
@@ -321,7 +334,7 @@ function runCalib(onDone) {
    ========================================================= */
 const MAINS = [
   { id: 'play', f: 'F1', t: 'PLAY', subs: [['quick', 'QUICK ACCESS', '빠른 접근'], ['option', 'PLAY OPTION', '플레이 옵션'], ['judge', 'JUDGEMENT', '판정'], ['sync', 'SYNC', '싱크']] },
-  { id: 'visual', f: 'F2', t: 'VISUAL', subs: [['quick', 'QUICK ACCESS', '빠른 접근'], ['screen', 'SCREEN', '화면'], ['panel', 'PANEL', '패널'], ['indicator', 'INDICATOR', '인디케이터'], ['lane', 'LANE', '레인']] },
+  { id: 'visual', f: 'F2', t: 'VISUAL', subs: [['quick', 'QUICK ACCESS', '빠른 접근'], ['screen', 'SCREEN', '화면'], ['skin', 'SKIN', '스킨'], ['panel', 'PANEL', '패널'], ['indicator', 'INDICATOR', '인디케이터'], ['lane', 'LANE', '레인']] },
   { id: 'sound', f: 'F3', t: 'SOUND', subs: [['quick', 'QUICK ACCESS', '빠른 접근'], ['volume', 'VOLUME', '볼륨']] },
   { id: 'input', f: 'F4', t: 'INPUT', subs: [['k4', '4 KEYS', '4키 배치'], ['k5', '5 KEYS', '5키 배치'], ['k6', '6 KEYS', '6키 배치'], ['k7', '7 KEYS', '7키 배치'], ['k8', '8 KEYS', '8키 배치'], ['fn', 'FUNCTION KEYS', '기능키'], ['delay', 'INPUT DELAY', '입력 지연']] },
   { id: 'multi', f: 'F5', t: 'MULTIPLAYER', off: true },
