@@ -17,6 +17,7 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 150));
 const JTIERS = [[42, 100], [66, 90], [90, 80], [114, 70], [138, 60], [150, 50], [162, 40], [174, 30], [186, 20], [198, 10], [220, 1]];
 const BUCKETS = ['100%', '90%', '80%', '70%', '60%', '50%', '40%', '30%', '20%', '10%', '1%', 'BREAK'];
 const EARLY_ZONE = 420;                                 // 노트보다 220~420ms 일찍 누르면 EARLY BREAK, 그보다 이르면 무시
+const SAFE_MARGIN = 20;                                 // 앞 노트 시각 + 20ms 이후부터만 다음 노트의 얼리 입력으로 인정
 const DENSE_K = 0.8, DENSE_MIN = 70;                      // 밀집 구간: 판정 폭 = 앞뒤 간격의 80% (최소 ±70ms)
 const winMs = () => 220;                                // 이 값을 넘어 어긋나면 BREAK
 function judgeOf(dtMs) {
@@ -84,6 +85,7 @@ async function startSong(chart) {
   lanes.forEach(a => a.forEach((n, i) => {
     const gp = i > 0 ? n.t - (a[i - 1].end || a[i - 1].t) : 1e9, gn = i < a.length - 1 ? a[i + 1].t - (n.end || n.t) : 1e9;
     n.w = Math.min(winMs(), Math.max(DENSE_MIN, DENSE_K * Math.min(gp, gn)));
+    n.es = i > 0 ? Math.max(n.t - EARLY_ZONE, (a[i - 1].end || a[i - 1].t) + SAFE_MARGIN) : n.t - EARLY_ZONE;   // 얼리 판정 시작: 앞 노트 직후+여유 이전은 이 노트의 입력으로 보지 않음
   }));
   const holds = notes.filter(n => n.hold).length;
   G = { chart, K, lanes, notes, head: new Array(K).fill(0), drawStart: new Array(K).fill(0), holding: new Array(K).fill(null),
@@ -131,21 +133,17 @@ function judgeApply(j, tail, dt) {
 const DBG = /[?&]dbg\b/.test(location.search);   // ?dbg 로 열면 최근 입력(레인·오차ms·건너뛴 노트 수)을 화면에 표시
 function press(L, tIn) {
   const g = G, arr = g.lanes[L]; g.flash[L] = performance.now();
-  /* 입력 시각과 가장 가까운 대기 노트에 매칭 (맨 앞 노트에 무조건 붙이면 연타에서 한 칸씩 밀림) */
-  let bi = -1, bd = Infinity;
-  for (let i = g.head[L]; i < arr.length; i++) {
-    const m = arr[i]; if (m.state !== 'pending') continue;
-    if (tIn - m.t >= (m.w || 220)) continue;                              // 이미 자기 판정 폭을 지난 노트는 후보에서 제외(곧 MISS 처리)
-    const d = Math.abs(tIn - m.t);
-    if (d < bd - (bi >= 0 ? 20 : 0)) { bd = d; bi = i; } else if (m.t > tIn) break;   // 애매할 땐 앞 노트 우선(뒤 노트가 20ms 넘게 더 가까울 때만 건너뜀)          // 시간순이므로 멀어지기 시작하면 중단
+  /* 레인별 FIFO: 입력은 항상 "아직 처리되지 않은 가장 앞 노트(Head)"만 판정한다. 뒤 노트가 가까워도 앞 노트를 건너뛰지 않는다. */
+  let i = g.head[L];
+  while (i < arr.length) {
+    const m = arr[i]; if (m.state !== 'pending') { i++; continue; }
+    if (tIn - m.t >= (m.w || 220)) { m.state = 'missed'; const mj = { pct: 0, brk: true }; judgeApply(mj, false, 0); if (m.hold) judgeApply(mj, true, 0); i++; continue; }   // 자기 판정 폭을 이미 지난 Head는 놓친 것으로 확정 후 다음 노트로
+    break;
   }
-  if (bi < 0) return;
-  const n = arr[bi], dt = tIn - n.t; if (dt < -EARLY_ZONE) return;       // 노트와 너무 멀리 떨어진 입력은 무시 (빈 레인 연타 보호)
-  for (let i = g.head[L]; i < bi; i++) {                                 // 매칭된 노트보다 앞에 남은 노트는 즉시 놓친 것으로 확정
-    const m = arr[i]; if (m.state !== 'pending') continue;
-    m.state = 'missed'; const mj = { pct: 0, brk: true }; judgeApply(mj, false, 0); if (m.hold) judgeApply(mj, true, 0);
-  }
-  if (DBG) { (g.dbg = g.dbg || []).push(`L${L} dt${dt >= 0 ? '+' : ''}${Math.round(dt)} skip${bi - g.head[L]}`); if (g.dbg.length > 12) g.dbg.shift(); }
+  if (i >= arr.length) return;
+  const n = arr[i], dt = tIn - n.t;
+  if (tIn < (n.es !== undefined ? n.es : n.t - EARLY_ZONE)) return;     // 데드존: 너무 이른 입력(또는 앞 노트 판정 직후 구간)은 공타로 버림 — 노트도 콤보도 소모하지 않음
+  if (DBG) { (g.dbg = g.dbg || []).push(`L${L} dt${dt >= 0 ? '+' : ''}${Math.round(dt)}`); if (g.dbg.length > 12) g.dbg.shift(); }
   n.pr = true; if (!judgeOf(dt).brk) { (g.fx = g.fx || []).push({ L, t: performance.now() }); if (g.fx.length > 24) g.fx.shift(); }                                                           // 직접 누른 노트(너무 이르거나 늦어 BREAK여도 회색으로 남기지 않고 사라지게)
   const j = judgeOf(dt);
   if (n.hold) {
