@@ -123,6 +123,11 @@ const ROWS = [
   { id: 'calib', main: 'play', sub: 'sync', t: '싱크 자동 보정', d: '소리에 맞춰 12번 탭하면 싱크 값을 추천해 줍니다.', type: 'button', label: '보정 시작', fn: () => runCalib(() => { if (isShown('#gp')) renderContent(); }) },
   // VISUAL
   { id: 'layout', main: 'visual', sub: 'screen', t: '플레이 화면 스타일', d: 'DJMAX: 좁고 높은 패널\nEZ2ON: 중간 폭 패널\nWIDE: 화면 폭에 맞춰 넓게', type: 'seg', key: 'layout', opts: [['djmax', 'DJMAX'], ['ez2on', 'EZ2ON'], ['wide', 'WIDE']] },
+  { id: 'padMode', main: 'visual', sub: 'screen', t: '패드(터치) 모드', d: '태블릿 터치 플레이용입니다. 켜면 DJMAX 화면·판정선 68%·레인 폭 120%로 맞추고, 메뉴 버튼을 키우고, 일시정지 버튼을 길게 눌러야 동작하게 하며, 플레이 중 화면 꺼짐을 막습니다. 켤 때 전체화면도 요청해요.', type: 'seg', key: 'padMode', opts: [[false, '끔'], [true, '켬']],
+    after: () => { document.body.classList.toggle('padmode', !!S.padMode); resize();
+      if (S.padMode) { S.layout = 'djmax'; S.judgePos = 68; S.laneScale = 120; saveS(); toast('패드 모드: DJMAX 화면 · 판정선 68% · 레인 120%로 맞췄어요'); const r = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen; if (r && !document.fullscreenElement) try { r.call(document.documentElement); } catch (_) {} }
+      renderContent(); } },
+  { id: 'laneScale', main: 'visual', sub: 'screen', t: '레인 폭', d: '레인 하나의 폭 배율입니다. 손가락이 두 레인에 걸치면 키워 보세요.\n←→ 1%씩 · Shift+←→ 10%씩', type: 'slider', key: 'laneScale', min: 70, max: 160, step: 1, fmt: v => v + '%' },
   { id: 'judgePos', main: 'visual', sub: 'screen', t: '판정선 위치', d: '화면 위에서 아래로의 위치(%)입니다. 맨 왼쪽(AUTO)은 화면 스타일에 맞춘 기본 위치예요. (DJMAX는 위쪽, 아래에 키 패드 영역)\n←→ 1%씩 · Shift+←→ 10%씩', type: 'slider', key: 'judgePos', min: 39, max: 97, step: 1, fmt: v => v < 40 ? 'AUTO' : v + '%' },
   { id: 'panelAlign', main: 'visual', sub: 'screen', t: '패널 정렬', d: '플레이 패널의 위치입니다.', type: 'seg', key: 'panelAlign', opts: [['center', 'CENTER'], ['left', 'LEFT'], ['right', 'RIGHT']] },
   { id: 'bgBright', main: 'visual', sub: 'screen', t: '배경 밝기 (BGA)', d: '배경 연출의 밝기입니다. 플레이 중 F3/F4로도 조절해요.', type: 'slider', key: 'bgBright', min: 0, max: 100, step: 5, fmt: v => v + '%' },

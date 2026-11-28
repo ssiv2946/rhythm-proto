@@ -338,3 +338,16 @@ input.vert::-webkit-slider-thumb{margin-left:-6px}
 .skin canvas{width:100%;max-width:64px;height:auto;aspect-ratio:1;border-radius:6px;display:block}
 .skin small{font:700 10px system-ui;letter-spacing:.06em;opacity:.8;white-space:nowrap}
 .skin.on{border-color:var(--a2);background:color-mix(in srgb,var(--a2) 22%,transparent);box-shadow:0 0 12px color-mix(in srgb,var(--a2) 45%,transparent)}
+
+/* ===== 패드(터치) 모드 ===== */
+html,body{overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body.padmode button,body.padmode .tb,body.padmode .sg,body.padmode .arr,body.padmode .rail-i,body.padmode .sub-i,body.padmode .kt,body.padmode .df,body.padmode .skin{min-height:48px}
+body.padmode .arr{min-width:48px}body.padmode .slot{min-height:44px;min-width:40px}
+body.padmode #pauseBtn{width:60px;height:60px;font-size:24px;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));overflow:hidden}
+body.padmode #pauseBtn.charging{background:conic-gradient(var(--a2) 0 100%);animation:chg .45s linear}
+@keyframes chg{from{background:conic-gradient(var(--a2) 0 0%,rgba(0,0,0,.45) 0)}to{background:conic-gradient(var(--a2) 0 100%,rgba(0,0,0,.45) 0)}}
+body.padmode .pz-tip,body.padmode .gp-foot .kb{display:none}
+body.padmode .pz-it{min-height:64px}
+body.padmode input[type=range]{height:10px}
+body.padmode input[type=range]::-webkit-slider-thumb{width:28px;height:28px}
+body.padmode #ovPause .pz-tip{display:none}@media (pointer:coarse){#ovPause .pz-tip{display:none}}

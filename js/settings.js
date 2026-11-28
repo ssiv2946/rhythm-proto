@@ -14,7 +14,8 @@ const DEFAULTS = {
   // VISUAL
   panelAlign: 'center', layout: 'wide', sortBy: 'title', panelOpacity: 100, bgBright: 100,
   comboY: 700, judgeTY: 340, elY: 290, trackerY: 430, comboAnim: 'new', judgeAnim: 'new',
-  laneColors: {}, gearSkin: 'default', noteSkin: 'default',
+  laneColors: {}, gearSkin: 'default', noteSkin: 'default', laneScale: 100,
+  padMode: false,     // 패드(터치) 모드 — 기기별 설정이라 프리셋 슬롯과 별개
   // INPUT (프리셋 슬롯과 별개)
   keyPresets: {}, keyPreset: {},
   fn: { slower: 'F1', faster: 'F2', bgDark: 'F3', bgBright: 'F4', half: 'F9', double: 'F10', restart: 'F5' },
@@ -23,7 +24,7 @@ const DEFAULTS = {
 };
 /* 프리셋 슬롯(1~10)에 함께 저장되는 항목 */
 const GP_KEYS = ['bgmVol','hitSound','hitVol','speed','random','fader','faderLen','faderFeather','quickRestart','judgeLine','judgePos','elMode','elThresh','tracker',
-  'offset','inputDelay','panelAlign','layout','panelOpacity','bgBright','comboY','judgeTY','elY','trackerY','comboAnim','judgeAnim','laneColors','gearSkin','noteSkin'];
+  'offset','inputDelay','panelAlign','layout','panelOpacity','bgBright','comboY','judgeTY','elY','trackerY','comboAnim','judgeAnim','laneColors','gearSkin','noteSkin','laneScale'];
 
 const clone = v => JSON.parse(JSON.stringify(v));
 function loadSettings() {

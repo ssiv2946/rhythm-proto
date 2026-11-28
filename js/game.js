@@ -39,7 +39,8 @@ function judgeFrac() {
 function calcLayout(W, H, K) {
   const wide = Math.min(W * 0.96 / K, clamp(H * 0.2, 150, 240), H * 0.3);
   const f = S.layout === 'djmax' ? 0.105 : S.layout === 'ez2on' ? 0.14 : 0;
-  const laneW = f ? Math.min(wide, clamp(H * f * (K > 6 ? 4 / K * 1.4 : 1), 44, 150)) : wide, pw = laneW * K;
+  const laneW0 = f ? Math.min(wide, clamp(H * f * (K > 6 ? 4 / K * 1.4 : 1), 44, 150)) : wide;
+  const laneW = Math.min(W * 0.96 / K, laneW0 * (S.laneScale || 100) / 100), pw = laneW * K;       // 레인 폭 배율(패드용)
   let left = (W - pw) / 2;
   if (S.panelAlign === 'left') left = W * 0.02; else if (S.panelAlign === 'right') left = W - pw - W * 0.02;
   return { laneW, pw, left, judgeY: Math.round(H * judgeFrac()), u: Math.min(W, H) / 100, s: H / 1080 };
@@ -168,11 +169,15 @@ function inUp(L, id, e) { const g = G; if (!g) return; if (!g.down[L].delete(id)
 const ptr = new Map();
 const laneAt = x => { const l = calcLayout(Wd, Hd, G.K); return clamp(Math.floor((x - l.left) / l.laneW), 0, G.K - 1); };
 cv.addEventListener('pointerdown', e => {
-  if (!G) return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  if (!G) return; e.preventDefault(); keepAwake(); try { cv.setPointerCapture(e.pointerId); } catch (_) {}
   const L = laneAt(e.clientX); ptr.set(e.pointerId, L); inDown(L, 'p' + e.pointerId, e);
 });
 const ptrUp = e => { const L = ptr.get(e.pointerId); if (L === undefined) return; ptr.delete(e.pointerId); if (G) inUp(L, 'p' + e.pointerId, e); };
-cv.addEventListener('pointerup', ptrUp); cv.addEventListener('pointercancel', ptrUp);
+cv.addEventListener('pointerup', ptrUp); cv.addEventListener('pointercancel', ptrUp); cv.addEventListener('lostpointercapture', ptrUp);
+function releaseAllPtr() { for (const [id, L] of [...ptr]) { ptr.delete(id); if (G) inUp(L, 'p' + id, { timeStamp: performance.now() }); } }   // 창이 가려지거나 포커스를 잃으면 눌린 채 남은 입력을 모두 해제
+window.addEventListener('blur', releaseAllPtr);
+let wakeLock = null; const keepAwake = () => { try { if (navigator.wakeLock && !wakeLock) navigator.wakeLock.request('screen').then(w => { wakeLock = w; w.addEventListener('release', () => { wakeLock = null; }); }).catch(() => {}); } catch (_) {} };   // 플레이 중 화면 꺼짐 방지
+document.addEventListener('gesturestart', e => e.preventDefault());
 cv.addEventListener('contextmenu', e => e.preventDefault());
 
 /* ---------- 입력: 키보드 / 기능키 ---------- */
@@ -288,7 +293,13 @@ function resumeGame() {
   };
   setTimeout(tick, 650);
 }
-$('#pauseBtn').addEventListener('click', pauseGame);
+(() => {   // 패드 모드: 실수로 눌리지 않게 일시정지 버튼은 길게(0.45초) 눌러야 동작
+  const b = $('#pauseBtn'); let tm = 0, hinted = false;
+  b.addEventListener('click', () => { if (!S.padMode) pauseGame(); });
+  b.addEventListener('pointerdown', () => { if (!S.padMode) return; b.classList.add('charging'); tm = setTimeout(() => { b.classList.remove('charging'); tm = 0; pauseGame(); }, 450); });
+  const cancel = () => { if (!tm) return; clearTimeout(tm); tm = 0; b.classList.remove('charging'); if (!hinted) { hinted = true; toast('길게 눌러야 일시정지돼요'); } };
+  b.addEventListener('pointerup', cancel); b.addEventListener('pointerleave', cancel); b.addEventListener('pointercancel', cancel);
+})();
 $('#pResume').onclick = resumeGame; $('#pRetry').onclick = restartGame; $('#pExit').onclick = exitGame;
 $$('#ovPause .pz-it').forEach(el => { el.onclick = () => pzAct(el); });
 $$('#ovPause .pz-row').forEach(el => { el.onmouseenter = () => { pzI = pzItems().indexOf(el); refreshPause(); }; });
@@ -296,7 +307,7 @@ $$('#ovPause .pz-it').forEach(el => { el.onmouseenter = () => { pzI = pzItems().
 $('#pSpM').onclick = () => changeSpeed(S.speed - 0.1); $('#pSpP').onclick = () => changeSpeed(S.speed + 0.1);
 $('#pKey').onclick = () => pzAdjust('key', 0);
 $('#pBg').onclick = () => pzAct($('#pBg').closest('.pz-row'));
-document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAllPtr(); pauseGame(); } });
 
 /* =========================================================
    그리기 (게임 화면 · 옵션 미리보기 공용)

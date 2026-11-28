@@ -1,5 +1,6 @@
 'use strict';
 /* ===== 시작 ===== */
+document.body.classList.toggle('padmode', !!S.padMode);
 resize();
 showSelect();
 Promise.all([loadBuiltinCharts(), loadUserCharts()]).then(() => {
