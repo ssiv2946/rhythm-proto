@@ -100,7 +100,7 @@ function ctrlJTable() {
   const box = h('div', { class: 'ctl jtable' });
   box.append(h('div', { class: 'jt head' }, h('span', null, '판정'), h('span', null, '허용 오차')));
   for (const [ms, lab, col] of edges)
-    box.append(h('div', { class: 'jt', style: { background: col } }, h('b', null, lab === 'BREAK' ? 'BREAK' : 'MAX ' + lab), h('span', null, ms == null ? 'EARLY −220 ms 이전 / LATE +220 ms 이후' : '±' + ms + ' ms')));
+    box.append(h('div', { class: 'jt', style: { background: col } }, h('b', null, lab === 'BREAK' ? 'BREAK' : 'MAX ' + lab), h('span', null, ms == null ? 'EARLY −300 ms 이전은 무시 / LATE +220 ms 이후' : '±' + ms + ' ms')));
   return box;
 }
 

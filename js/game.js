@@ -16,7 +16,8 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 150));
    ±42 100% / ±66 90% / ±90 80% / ±114 70% / ±138 60% / ±150 50% / ±162 40% / ±174 30% / ±186 20% / ±198 10% / ±220 1% / 220 초과 BREAK */
 const JTIERS = [[42, 100], [66, 90], [90, 80], [114, 70], [138, 60], [150, 50], [162, 40], [174, 30], [186, 20], [198, 10], [220, 1]];
 const BUCKETS = ['100%', '90%', '80%', '70%', '60%', '50%', '40%', '30%', '20%', '10%', '1%', 'BREAK'];
-const EARLY_ZONE = 420;                                 // 노트보다 220~420ms 일찍 누르면 EARLY BREAK, 그보다 이르면 무시
+const EARLY_ZONE = 300;                                 // 노트보다 220~300ms 일찍 누르면 EARLY BREAK, 그보다 이르면 무시
+const EARLY_GAP_K = 0.5;                                // 밀집 구간: 얼리 허용은 앞 노트와의 간격의 절반까지만
 const SAFE_MARGIN = 20;                                 // 앞 노트 시각 + 20ms 이후부터만 다음 노트의 얼리 입력으로 인정
 const DENSE_K = 0.8, DENSE_MIN = 70;                      // 밀집 구간: 판정 폭 = 앞뒤 간격의 80% (최소 ±70ms)
 const winMs = () => 220;                                // 이 값을 넘어 어긋나면 BREAK
@@ -85,7 +86,7 @@ async function startSong(chart) {
   lanes.forEach(a => a.forEach((n, i) => {
     const gp = i > 0 ? n.t - (a[i - 1].end || a[i - 1].t) : 1e9, gn = i < a.length - 1 ? a[i + 1].t - (n.end || n.t) : 1e9;
     n.w = Math.min(winMs(), Math.max(DENSE_MIN, DENSE_K * Math.min(gp, gn)));
-    n.es = i > 0 ? Math.max(n.t - EARLY_ZONE, (a[i - 1].end || a[i - 1].t) + SAFE_MARGIN) : n.t - EARLY_ZONE;   // 얼리 판정 시작: 앞 노트 직후+여유 이전은 이 노트의 입력으로 보지 않음
+    n.es = i > 0 ? Math.max(n.t - EARLY_ZONE, (a[i - 1].end || a[i - 1].t) + Math.max(SAFE_MARGIN, EARLY_GAP_K * gp)) : n.t - EARLY_ZONE;   // 얼리 판정 시작: 앞 노트 직후+여유 이전은 이 노트의 입력으로 보지 않음
   }));
   const holds = notes.filter(n => n.hold).length;
   G = { chart, K, lanes, notes, head: new Array(K).fill(0), drawStart: new Array(K).fill(0), holding: new Array(K).fill(null),
