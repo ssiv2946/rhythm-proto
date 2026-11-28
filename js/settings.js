@@ -72,15 +72,20 @@ function laneColor(K, L) {
 /* 키 배치 */
 const DEFAULT_KEYMAPS = {
   1: ['Space'], 2: ['KeyF', 'KeyJ'], 3: ['KeyF', 'Space', 'KeyJ'], 4: ['KeyD', 'KeyF', 'KeyJ', 'KeyK'],
-  5: ['KeyD', 'KeyF', 'Space', 'KeyJ', 'KeyK'], 6: ['KeyS', 'KeyD', 'KeyF', 'KeyJ', 'KeyK', 'KeyL'],
-  7: ['KeyS', 'KeyD', 'KeyF', 'Space', 'KeyJ', 'KeyK', 'KeyL'], 8: ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon']
+  5: ['KeyS', 'KeyD', 'KeyF', 'KeyJ', 'KeyK', 'KeyL'], 6: ['KeyS', 'KeyD', 'KeyF', 'KeyJ', 'KeyK', 'KeyL'],
+  7: ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon'], 8: ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon']
 };
+/* 5키·7키는 가운데 레인을 키 2개(두 손가락)로 누름: 키 칸 번호 → 레인 */
+const KEY_LANES = { 5: [0, 1, 2, 2, 3, 4], 7: [0, 1, 2, 3, 3, 4, 5, 6] };
+const keyCount = K => (KEY_LANES[K] ? KEY_LANES[K].length : K);
+const keyLane = (K, i) => (KEY_LANES[K] ? KEY_LANES[K][i] : i);
 function getKeyPresets(K) {
+  if (S.keyPresets[K] && S.keyPresets[K].length === 3 && S.keyPresets[K].some(p => p.length !== keyCount(K))) S.keyPresets[K] = null;   // 예전 5·7키 배치는 새 배치로 교체
   if (!S.keyPresets[K] || S.keyPresets[K].length !== 3) S.keyPresets[K] = [0, 1, 2].map(() => [...(DEFAULT_KEYMAPS[K] || [])]);
   return S.keyPresets[K];
 }
 function activeKeys(K) {
   if (!DEFAULT_KEYMAPS[K]) return null;
   const p = getKeyPresets(K)[S.keyPreset[K] || 0];
-  return p.length === K ? p : [...DEFAULT_KEYMAPS[K]];
+  return p.length === keyCount(K) ? p : [...DEFAULT_KEYMAPS[K]];
 }

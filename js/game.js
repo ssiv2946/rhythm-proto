@@ -168,9 +168,9 @@ window.addEventListener('keydown', e => {
   if (code === f.bgBright) { e.preventDefault(); S.bgBright = clamp(S.bgBright + 10, 0, 100); saveS(); return; }
   if (code === f.restart) { e.preventDefault(); if (S.quickRestart) restartGame(); return; }
   if (!G.keymap) return;
-  const L = G.keymap.indexOf(code); if (L < 0) return; e.preventDefault(); if (e.repeat) return; inDown(L, 'k' + code, e);
+  const ki = G.keymap.indexOf(code); if (ki < 0) return; const L = keyLane(G.K, ki); e.preventDefault(); if (e.repeat) return; inDown(L, 'k' + code, e);
 });
-window.addEventListener('keyup', e => { if (!G || !G.keymap) return; const L = G.keymap.indexOf(e.code); if (L < 0) return; e.preventDefault(); inUp(L, 'k' + e.code, e); });
+window.addEventListener('keyup', e => { if (!G || !G.keymap) return; const ki = G.keymap.indexOf(e.code); if (ki < 0) return; const L = keyLane(G.K, ki); e.preventDefault(); inUp(L, 'k' + e.code, e); });
 
 /* ---------- 진행 ---------- */
 function update(t) {

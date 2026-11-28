@@ -237,14 +237,18 @@ function ctrlKeys(K) {
     box.innerHTML = '';
     const presets = getKeyPresets(K), act = S.keyPreset[K] || 0, cur = presets[act];
     const lanes = h('div', { class: 'klanes' });
-    for (let L = 0; L < K; L++) lanes.append(h('button', { class: 'kl ' + laneColor(K, L) + (sel === L ? ' on' : '') + (cap && sel === L ? ' cap' : ''), onclick: () => {
-      sel = L; cap = true; draw(); gpCapture = code => { cap = false; const arr = getKeyPresets(K)[S.keyPreset[K] || 0], dup = arr.indexOf(code); if (dup >= 0 && dup !== L) arr[dup] = arr[L]; arr[L] = code; saveS(); draw(); }; } },
-      h('b', null, cap && sel === L ? '…' : KEYLABEL(cur[L])), h('small', null, '레인 ' + (L + 1))));
+    const KC = keyCount(K);
+    for (let i = 0; i < KC; i++) {
+      const L = keyLane(K, i), two = KEY_LANES[K] && KEY_LANES[K].filter(x => x === L).length > 1, sub = two ? (i === KEY_LANES[K].indexOf(L) ? 'A' : 'B') : '';
+      lanes.append(h('button', { class: 'kl ' + laneColor(K, L) + (sel === i ? ' on' : '') + (cap && sel === i ? ' cap' : ''), onclick: () => {
+        sel = i; cap = true; draw(); gpCapture = code => { cap = false; const arr = getKeyPresets(K)[S.keyPreset[K] || 0], dup = arr.indexOf(code); if (dup >= 0 && dup !== i) arr[dup] = arr[i]; arr[i] = code; saveS(); draw(); }; } },
+        h('b', null, cap && sel === i ? '…' : KEYLABEL(cur[i])), h('small', null, '레인 ' + (L + 1) + (two ? ' · ' + sub : ''))));
+    }
     const plist = h('div', { class: 'plist' }, h('div', { class: 'pt' }, K + '키 프리셋'));
     presets.forEach((p, i) => plist.append(h('button', { class: 'pr' + (i === act ? ' on' : ''), onclick: () => { S.keyPreset[K] = i; saveS(); draw(); } }, h('b', null, 'P' + (i + 1)), h('span', null, p.map(KEYLABEL).join(' ')))));
     plist.append(h('div', { class: 'pb' }, h('button', { class: 'btn', onclick: () => { presets[act] = [...DEFAULT_KEYMAPS[K]]; saveS(); draw(); } }, 'P' + (act + 1) + ' 초기화'),
       h('button', { class: 'btn', onclick: () => { const t = (act + 1) % 3; presets[t] = [...presets[act]]; saveS(); toast('P' + (t + 1) + '에 복사했어요'); draw(); } }, 'P' + (((act + 1) % 3) + 1) + '에 복사')));
-    box.append(lanes, h('div', { class: 'khint' }, cap ? '지금 누를 키를 입력하세요 (Esc 취소)' : '변경할 레인을 선택한 뒤 키를 눌러주세요.'), plist);
+    box.append(lanes, h('div', { class: 'khint' }, cap ? '지금 누를 키를 입력하세요 (Esc 취소)' : (KEY_LANES[K] ? '가운데 레인은 키 두 개(A·B)로 눌러요 (두 손가락). ' : '') + '변경할 레인을 선택한 뒤 키를 눌러주세요.'), plist);
   };
   draw(); return box;
 }
