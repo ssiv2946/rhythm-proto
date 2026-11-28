@@ -124,9 +124,19 @@ function judgeApply(j, tail, dt) {
 }
 function press(L, tIn) {
   const g = G, arr = g.lanes[L]; g.flash[L] = performance.now();
-  let i = g.head[L]; while (i < arr.length && arr[i].state !== 'pending') i++;
-  if (i >= arr.length) return;
-  const n = arr[i], dt = tIn - n.t; if (dt < -EARLY_ZONE) return;       // 노트와 너무 멀리 떨어진 입력은 무시 (빈 레인 연타 보호)
+  /* 입력 시각과 가장 가까운 대기 노트에 매칭 (맨 앞 노트에 무조건 붙이면 연타에서 한 칸씩 밀림) */
+  let bi = -1, bd = Infinity;
+  for (let i = g.head[L]; i < arr.length; i++) {
+    const m = arr[i]; if (m.state !== 'pending') continue;
+    const d = Math.abs(tIn - m.t);
+    if (d < bd) { bd = d; bi = i; } else if (m.t > tIn) break;          // 시간순이므로 멀어지기 시작하면 중단
+  }
+  if (bi < 0) return;
+  const n = arr[bi], dt = tIn - n.t; if (dt < -EARLY_ZONE) return;       // 노트와 너무 멀리 떨어진 입력은 무시 (빈 레인 연타 보호)
+  for (let i = g.head[L]; i < bi; i++) {                                 // 매칭된 노트보다 앞에 남은 노트는 즉시 놓친 것으로 확정
+    const m = arr[i]; if (m.state !== 'pending') continue;
+    m.state = 'missed'; const mj = { pct: 0, brk: true }; judgeApply(mj, false, 0); if (m.hold) judgeApply(mj, true, 0);
+  }
   const j = judgeOf(dt);
   if (n.hold) {
     if (j.brk) { n.state = 'missed'; judgeApply(j, false, dt); judgeApply(j, true, 0); }
