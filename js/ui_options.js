@@ -371,7 +371,7 @@ function renderGP() {
   const content = h('section', { class: 'gp-content', id: 'gpc' });
   const side = h('aside', { class: 'gp-side' }, h('div', { class: 'pvwrap' }, h('span', { class: 'pvl' }, '플레이 프리뷰'), h('canvas', { id: 'pvc' })), h('div', { class: 'infotbl', id: 'infotbl' }));
   const foot = h('footer', { class: 'gp-foot' }, h('div', { class: 'hints' }, h('kbd', null, '▲'), h('kbd', null, '▼'), '항목 이동', h('i', null, '|'), h('kbd', null, '◀'), h('kbd', null, '▶'), '값 변경', h('i', null, '|'), h('kbd', null, 'TAB'), '소분류 전환'),
-    h('button', { class: 'gp-ok', onclick: closeGP }, '✓ 확인'));
+    h('div', { class: 'gp-ft-r' }, gp.from === 'select' ? h('button', { class: 'gp-sys', title: '미리듣기·해상도·FPS·전체화면 등 기기 설정', onclick: () => { closeGP(); openOption(); } }, '⚙ 시스템 설정') : null, h('button', { class: 'gp-ok', onclick: closeGP }, '✓ 확인')));
   root.append(h('div', { class: 'gp-panel' }, head, h('div', { class: 'gp-body' }, rail, subs, content, side), foot));
   renderContent(); refreshInfo();
 }
