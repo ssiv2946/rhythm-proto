@@ -67,6 +67,7 @@ function applyRandom(chart) {
 
 /* ---------- 시작 / 종료 ---------- */
 async function startSong(chart) {
+  if (S.autoFs) enterFullscreen();   // 클릭/키 입력 직후여야 브라우저가 허용
   previewStop(true);
   show('#ovLoad'); await new Promise(r => setTimeout(r, 30));
   let buf;

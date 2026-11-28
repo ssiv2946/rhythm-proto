@@ -14,5 +14,5 @@ $('#file').addEventListener('change', e => { importFiles(e.target.files); e.targ
   e.preventDefault();
   if (ev === 'drop' && e.dataTransfer && e.dataTransfer.files.length && isShown('#select')) importFiles(e.dataTransfer.files);
 }));
-document.addEventListener('fullscreenchange', () => { resize(); if (isShown('#opt')) renderOption(); });
+document.addEventListener('fullscreenchange', () => { resize(); { const i = document.querySelector('#fsBtn i'); if (i) i.textContent = document.fullscreenElement ? '⤡' : '⛶'; } if (isShown('#opt')) renderOption(); });
 document.addEventListener('contextmenu', e => { if (G) e.preventDefault(); });

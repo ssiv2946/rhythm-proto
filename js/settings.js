@@ -2,7 +2,7 @@
 /* ===== 설정 저장소 ===== */
 const DEFAULTS = {
   // OPTION(시스템)
-  gfx: 'normal', preview: true, fpsLimit: 0, showFps: false, renderScale: 100, sysVol: 80, bufferMode: 'interactive', lowLatency: true,
+  gfx: 'normal', autoFs: true, preview: true, fpsLimit: 0, showFps: false, renderScale: 100, sysVol: 80, bufferMode: 'interactive', lowLatency: true,
   // 게임플레이 / SOUND
   bgmVol: 100, hitSound: true, hitVol: 50,
   // PLAY

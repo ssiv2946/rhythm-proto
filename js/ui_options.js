@@ -17,6 +17,11 @@ function toggleFullscreen() {
   } catch (e) { toast('전체화면을 켤 수 없어요'); }
 }
 
+function enterFullscreen() {
+  try { const el = document.documentElement, r = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (r && !document.fullscreenElement && !document.webkitFullscreenElement) { const p = r.call(el); if (p && p.catch) p.catch(() => {}); } } catch (_) {}
+}
+
 function changed(def) {
   saveS(); applyVolumes(); if (def && def.after) def.after(); refreshInfo();
 }
@@ -159,6 +164,7 @@ const SYS_ROWS = [
   { id: 'screenMode', sec: 'display', t: '화면 모드', en: 'SCREEN MODE', type: 'screenmode' },
   { id: 'renderScale', sec: 'display', t: '해상도', en: 'RESOLUTION', d: '렌더링 해상도입니다. 낮추면 느린 기기에서 부드러워져요.', type: 'cycle', key: 'renderScale', opts: [[100, '100% (기기 해상도)'], [75, '75%'], [50, '50%']], after: () => resize() },
   { id: 'fpsLimit', sec: 'display', t: '프레임 레이트 제한', en: 'FRAME RATE LIMIT', d: '게임 화면의 최대 프레임입니다. (판정은 프레임과 무관하게 정확한 시간으로 계산돼요)', type: 'cycle', key: 'fpsLimit', opts: [[0, '제한 없음'], [60, '60 FPS'], [120, '120 FPS'], [144, '144 FPS'], [240, '240 FPS']] },
+  { id: 'autoFs', sec: 'display', t: '게임 시작 시 전체화면', en: 'AUTO FULLSCREEN', type: 'seg', key: 'autoFs', opts: [[false, '끔'], [true, '켬']] },
   { id: 'showFps', sec: 'display', t: 'FPS 표시', en: 'SHOW FPS', type: 'seg', key: 'showFps', opts: [[false, '끔'], [true, '켬']] },
   { id: 'lowLatency', sec: 'display', t: '저지연 모드', en: 'LOW LATENCY MODE', d: '입력 이벤트가 실제로 일어난 시각으로 판정해 입력 지연을 줄입니다.', type: 'seg', key: 'lowLatency', opts: [[false, '끔'], [true, '켬']] },
   { id: 'sysVol', sec: 'sound', t: '마스터 볼륨', en: 'MASTER VOLUME', type: 'slider', key: 'sysVol', min: 0, max: 100, step: 5, fmt: v => v + '%' },

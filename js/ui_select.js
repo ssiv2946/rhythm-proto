@@ -97,6 +97,7 @@ function renderSelect() {
     h('div', { class: 'top-btns' },
       h('div', { class: 'tgrp' },
         h('button', { class: 'tb', title: '채보 불러오기 (.osz)', onclick: () => $('#file').click() }, h('i', null, '＋'), h('span', { class: 'lb' }, '곡 추가')),
+        h('button', { class: 'tb', title: '전체화면 켜기/끄기', onclick: () => { toggleFullscreen(); setTimeout(() => $('#fsBtn') && ($('#fsBtn i').textContent = document.fullscreenElement ? '⤡' : '⛶'), 350); }, id: 'fsBtn' }, h('i', null, document.fullscreenElement ? '⤡' : '⛶'), h('span', { class: 'lb' }, '전체화면')),
         h('button', { class: 'tb', title: '내 기록', onclick: openRecords }, h('i', null, '★'), h('span', { class: 'lb' }, '내 기록')),
         h('button', { class: 'tb', title: '설정 (F1) — 속도·화면·소리·입력·프리셋', onclick: () => openGP('play', null, 'select') }, h('i', null, '⚙'), h('span', { class: 'lb' }, '설정'))),
       accountBtn()));
