@@ -1,4 +1,4 @@
-# 리듬 프로토타입 v2 — 배포 가이드 (GitHub Pages + Firebase)
+# MAXIA — 배포 가이드
 
 곡 파일은 올리지 않아요. 점수 기록만 Firebase에 저장돼요. 곡은 각자 자기 기기에서 .osz로 불러와요.
 

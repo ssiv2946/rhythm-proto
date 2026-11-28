@@ -89,7 +89,7 @@ function renderSelect() {
 
   /* 상단 바 */
   const top = h('header', { class: 'sel-top' },
-    h('div', { class: 'brand' }, h('b', null, 'RHYTHM'), h('span', null, 'PROTO v2')),
+    h('div', { class: 'brand' }, h('b', null, 'MAXIA'), h('span', null, 'KEY RHYTHM')),
     h('div', { class: 'top-btns' },
       h('button', { class: 'tb', onclick: () => $('#file').click() }, h('i', null, '＋'), '채보 불러오기'),
       h('button', { class: 'tb', onclick: () => openGP('play', null, 'select') }, h('i', null, '⚙'), '플레이 설정', h('kbd', null, 'F1')),
