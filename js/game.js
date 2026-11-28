@@ -17,6 +17,7 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 150));
 const JTIERS = [[42, 100], [47, 90], [55, 80], [65, 70], [77, 60], [90, 50], [105, 40], [120, 30], [135, 20], [150, 10], [200, 1]];
 const BUCKETS = ['100%', '90%', '80%', '70%', '60%', '50%', '40%', '30%', '20%', '10%', '1%', 'BREAK'];
 const EARLY_ZONE = 400;                                 // 노트보다 200~400ms 일찍 누르면 EARLY BREAK, 그보다 이르면 무시
+const DENSE_K = 0.8, DENSE_MIN = 70;                      // 밀집 구간: 판정 폭 = 앞뒤 간격의 80% (최소 ±70ms)
 const winMs = () => 200;                                // 이 값을 넘어 어긋나면 BREAK
 function judgeOf(dtMs) {
   const a = Math.abs(dtMs);
@@ -79,6 +80,11 @@ async function startSong(chart) {
   const lanes = Array.from({ length: K }, () => []);
   notes.forEach(n => lanes[n.lane].push(n));
   lanes.forEach(a => a.sort((x, y) => x.t - y.t));
+  /* 밀도 적응형 판정 폭: 같은 레인의 앞뒤 노트 간격이 좁으면 늦음(MISS) 기준을 줄여, 하나 틀려도 뒤 노트가 연쇄로 틀리지 않게 함 (간격 넓으면 기존 ±200ms) */
+  lanes.forEach(a => a.forEach((n, i) => {
+    const gp = i > 0 ? n.t - (a[i - 1].end || a[i - 1].t) : 1e9, gn = i < a.length - 1 ? a[i + 1].t - (n.end || n.t) : 1e9;
+    n.w = Math.min(winMs(), Math.max(DENSE_MIN, DENSE_K * Math.min(gp, gn)));
+  }));
   const holds = notes.filter(n => n.hold).length;
   G = { chart, K, lanes, notes, head: new Array(K).fill(0), drawStart: new Array(K).fill(0), holding: new Array(K).fill(null),
     down: Array.from({ length: K }, () => new Set()), flash: new Array(K).fill(-1e9),
@@ -129,6 +135,7 @@ function press(L, tIn) {
   let bi = -1, bd = Infinity;
   for (let i = g.head[L]; i < arr.length; i++) {
     const m = arr[i]; if (m.state !== 'pending') continue;
+    if (tIn - m.t >= (m.w || 200)) continue;                              // 이미 자기 판정 폭을 지난 노트는 후보에서 제외(곧 MISS 처리)
     const d = Math.abs(tIn - m.t);
     if (d < bd - (bi >= 0 ? 20 : 0)) { bd = d; bi = i; } else if (m.t > tIn) break;   // 애매할 땐 앞 노트 우선(뒤 노트가 20ms 넘게 더 가까울 때만 건너뜀)          // 시간순이므로 멀어지기 시작하면 중단
   }
@@ -199,7 +206,7 @@ function update(t) {
     while (g.head[L] < arr.length) {
       const n = arr[g.head[L]];
       if (n.state !== 'pending') { g.head[L]++; continue; }
-      if (t - n.t >= w) { n.state = 'missed'; const j = { pct: 0, brk: true }; judgeApply(j, false, 0); if (n.hold) judgeApply(j, true, 0); g.head[L]++; } else break;
+      if (t - n.t >= (n.w || w)) { n.state = 'missed'; const j = { pct: 0, brk: true }; judgeApply(j, false, 0); if (n.hold) judgeApply(j, true, 0); g.head[L]++; } else break;
     }
     while (g.drawStart[L] < arr.length) { const n = arr[g.drawStart[L]]; if ((n.hold ? n.end : n.t) < t - 500) g.drawStart[L]++; else break; }
   }
