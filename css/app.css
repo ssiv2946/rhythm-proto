@@ -293,3 +293,41 @@ input.vert::-webkit-slider-thumb{margin-left:-6px}
 .res-btns{width:min(1040px,100%);gap:10px}.res-btns .btn{flex:1;padding:14px;border-radius:14px;font-weight:800;letter-spacing:.15em;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#fff}
 .res-btns .btn.pri{flex:2;background:var(--a2);border-color:transparent;color:#000;font-weight:900;letter-spacing:.3em}
 @media (max-width:900px){.res-card{grid-template-columns:1fr}.res-sub{display:none}}
+
+/* ===== PAUSE: 풀스크린 · 좌측 타이틀 밴드 + 우측 메뉴 패널 ===== */
+#ovPause{background:radial-gradient(1100px 700px at 30% 50%,color-mix(in srgb,var(--a2) 30%,transparent),transparent 70%),linear-gradient(180deg,color-mix(in srgb,var(--d5) 88%,#000),color-mix(in srgb,var(--a2) 22%,var(--d5)));backdrop-filter:blur(8px) brightness(.55);place-items:stretch}
+#ovPause .pz-wrap{position:absolute;inset:0;width:auto;max-height:none;overflow:hidden;padding:0 clamp(16px,6vw,110px) 56px;border:0;border-radius:0;background:none;box-shadow:none;display:grid;grid-template-columns:1fr min(480px,42vw);grid-template-rows:1fr auto auto 1fr;column-gap:clamp(16px,4vw,60px);row-gap:8px;align-content:stretch}
+#ovPause .pz-wrap::before{content:"";position:absolute;left:0;right:0;top:41%;height:22%;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--a2) 30%,transparent) 20%,color-mix(in srgb,var(--a2) 42%,transparent) 60%,transparent);clip-path:polygon(0 0,100% 0,100% 100%,0 100%);pointer-events:none}
+#ovPause .pz-head{grid-column:1;grid-row:1/5;align-self:center;position:relative;display:block;padding:0}
+#ovPause .pz-brand{font:800 12px system-ui;letter-spacing:.5em;opacity:.6;margin:0 0 6px 6px}
+#ovPause .pz-title{font:900 clamp(48px,11vw,128px)/.95 system-ui;letter-spacing:-.02em;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.35)}
+#ovPause .pz-sub{font:700 clamp(12px,2vw,24px) system-ui;letter-spacing:.7em;color:var(--a2);margin:10px 0 0 6px}
+#ovPause .pz-info{grid-column:1;grid-row:4;align-self:end;justify-self:start;max-width:100%;background:rgba(0,0,0,.28);border:0;border-radius:6px;padding:8px 12px;gap:12px;opacity:.9}
+#ovPause .pz-info .jacket{width:52px;height:52px;border-radius:6px}
+#ovPause .pz-menu{grid-column:2;grid-row:2;align-self:end;gap:4px}
+#ovPause .pz-set{grid-column:2;grid-row:3;align-self:start;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 0;padding:12px;border-radius:6px;background:rgba(6,14,26,.78)}
+#ovPause .pz-tip{position:absolute;left:0;right:0;bottom:0;height:44px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);font:600 12px system-ui;opacity:.85;padding:0}
+#ovPause .pz-it{min-height:clamp(46px,9vh,80px);justify-content:center;border-radius:0;border:2px solid transparent;background:rgba(8,16,28,.82);color:#9aa4b2;font:800 clamp(20px,3.4vw,32px) system-ui;letter-spacing:.04em;gap:0}
+#ovPause .pz-it:first-child{min-height:clamp(46px,9vh,80px);font-size:clamp(20px,3.4vw,32px);letter-spacing:.04em}
+#ovPause .pz-it i{display:none}
+#ovPause .pz-it.on{color:#fff;border-color:var(--a2);background:linear-gradient(90deg,rgba(8,16,28,.9),color-mix(in srgb,var(--a2) 35%,rgba(8,16,28,.9)));box-shadow:0 0 18px color-mix(in srgb,var(--a2) 55%,transparent)}
+#ovPause .pz-row{flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:0;padding:6px;border:2px solid transparent;border-radius:4px;background:transparent;color:#cfd6e0;font-size:12px;letter-spacing:.06em}
+#ovPause .pz-row:nth-child(3){grid-column:1/3}
+#ovPause .pz-row label{opacity:.9}
+#ovPause .pz-row.on{background:rgba(255,255,255,.06);border-color:var(--a2);color:#fff}
+#ovPause .pz-row.on .pz-ctl b{color:#fff}#ovPause .pz-row.on .pz-ctl button{background:rgba(255,255,255,.14);color:#fff}
+#ovPause .pz-row.on .pz-seg i{background:rgba(255,255,255,.2)}#ovPause .pz-row.on .pz-seg i.f{background:var(--a2)}
+@media (max-width:760px) and (orientation:portrait){
+ #ovPause .pz-wrap{grid-template-columns:1fr;grid-template-rows:auto auto auto auto 1fr;padding:0 16px 20px;align-content:start}
+ #ovPause .pz-wrap::before{top:6%;height:16%}
+ #ovPause .pz-head{grid-row:1;grid-column:1;padding-top:7vh}
+ #ovPause .pz-menu{grid-column:1;grid-row:2;margin-top:6vh}#ovPause .pz-set{grid-column:1;grid-row:3}
+ #ovPause .pz-info{grid-column:1;grid-row:4;margin-top:8px}
+ #ovPause .pz-tip{display:none}
+}
+@media (max-height:520px){
+ #ovPause .pz-wrap{padding-bottom:0}#ovPause .pz-title{font-size:clamp(40px,10vw,72px)}#ovPause .pz-sub{letter-spacing:.4em;font-size:11px}
+ #ovPause .pz-info{display:none}#ovPause .pz-it,#ovPause .pz-it:first-child{min-height:38px;font-size:18px}#ovPause .pz-set{padding:6px}
+}
+#ovPause .pz-menu,#ovPause .pz-set,#ovPause .pz-info{position:relative;z-index:1}
+@media (max-height:520px){#ovPause .pz-tip{display:none}#ovPause .pz-wrap{padding-top:6px}#ovPause .pz-it,#ovPause .pz-it:first-child{min-height:34px;font-size:16px}#ovPause .pz-ctl button{height:28px}}
