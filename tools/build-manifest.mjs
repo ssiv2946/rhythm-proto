@@ -122,10 +122,13 @@ for (const d of fs.readdirSync(root, { withFileTypes: true }).filter(e => e.isDi
   const charts = [];
   for (const f of files.filter(f => /\.osu$/i.test(f)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))) {
     const o = parseOsu(fs.readFileSync(path.join(dir, f), 'utf8'));
-    if (o.mode !== 3 || o.keys < 1) { warn.push(`${d}/${f}: osu!mania 채보가 아니라 건너뜀`); continue; }
+    if (o.mode !== 3) { warn.push(`${d}/${f}: osu!mania 채보가 아니라 건너뜀`); continue; }
+    if (o.keys < 4 || o.keys > 8) { warn.push(`${d}/${f}: 지원하지 않는 키 수(${o.keys}K, 4~8K만 지원)라 건너뜀`); continue; }
+    if (!o.notes.length) { warn.push(`${d}/${f}: 노트가 없어 건너뜀`); continue; }
+    if (o.audio && o.audio.toLowerCase() === 'virtual') { warn.push(`${d}/${f}: 키음 전용(virtual) 채보라 건너뜀`); continue; }
     const old = prev.get(d + '/' + f) || {};
-    const audio = findFile(files, o.audio) || findFile(files, old.audio) || files.find(x => AUDIO.test(x)) || '';
-    if (!audio) { warn.push(`${d}/${f}: 오디오 파일을 찾지 못해 건너뜀`); continue; }
+    const audio = findFile(files, o.audio) || findFile(files, old.audio) || (!o.audio ? files.find(x => /\.(mp3|ogg|m4a)$/i.test(x)) || '' : '');
+    if (!audio || !AUDIO.test(audio)) { warn.push(`${d}/${f}: BGM 파일(${o.audio || '없음'})을 찾지 못해 건너뜀`); continue; }
     const bg = findFile(files, o.bg) || findFile(files, old.bg) || files.find(x => IMG.test(x)) || null;
     const c = { osu: f, audio, ...(bg ? { bg } : {}),
       title: (meta && meta.title) || o.title, artist: (meta && meta.artist) || o.artist, version: o.version,
