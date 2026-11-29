@@ -7,6 +7,7 @@ const PV_LEN = 22, PV_DELAY = 350;
 
 function pvMark(on) {
   PV.playing = on;
+  document.querySelectorAll('.mp-pvbtn').forEach(b => { b.textContent = on ? '■ 미리듣기 끄기' : '♪ 미리듣기'; });
   const r = document.getElementById('select'); if (r) r.classList.toggle('pv', on);
 }
 function previewStop(fast) {
@@ -22,7 +23,7 @@ function previewStop(fast) {
   pvMark(false);
 }
 function pvStart(buf, c, tk) {
-  if (tk !== PV.tk || !isShown('#select')) return;
+  if (tk !== PV.tk || !(isShown('#select') || isShown('#mp'))) return;
   audio();
   const dur = buf.duration, len = Math.min(PV_LEN, dur);
   let off = c.preview > 0 ? c.preview / 1000 : (c.pid ? dur * 0.35 : 0);
@@ -38,7 +39,7 @@ function pvStart(buf, c, tk) {
 }
 /* 곡 선택이 바뀌면 호출 (renderSelect 끝) */
 function previewFor(g) {
-  if (!g || !S.preview || !isShown('#select')) { if (PV.src || PV.gid) previewStop(); return; }
+  if (!g || !S.preview || !(isShown('#select') || isShown('#mp'))) { if (PV.src || PV.gid) previewStop(); return; }
   if (g.gid === PV.gid) return;
   previewStop(true); PV.gid = g.gid;
   const tk = PV.tk, c = g.charts[0];
@@ -50,6 +51,12 @@ function previewFor(g) {
       pvStart(buf, c, tk);
     } catch (e) { /* 음원을 못 읽으면 조용히 건너뜀 */ }
   }, PV_DELAY);
+}
+/* 설정(S.preview)과 상관없이 바로 재생 — 멀티 로비의 미리듣기 버튼용 */
+function previewForce(g) {
+  if (!g) return; previewStop(true); PV.gid = g.gid;
+  const tk = PV.tk, c = g.charts[0];
+  (async () => { try { const buf = await c.load(); if (tk !== PV.tk) return; if (AC && AC.state === 'suspended') await AC.resume().catch(() => {}); pvStart(buf, c, tk); } catch (e) {} })();
 }
 function previewToggle() {
   S.preview = !S.preview; saveS();

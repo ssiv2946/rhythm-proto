@@ -569,3 +569,38 @@ body.padmode #pauseBtn{top:calc(12px + env(safe-area-inset-top))}
 .mo-f{text-align:center;font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--t1)}
 .mo.txt .mo-f{font-size:20px;padding:6px 0}
 .mh-net{font-size:10.5px;letter-spacing:.04em;opacity:.7;padding:0 4px}.mh-net.ok{color:#7ee2a8;opacity:.9}
+
+/* ===== 멀티 로비 꾸미기 ===== */
+#mp::before{content:"";position:absolute;inset:-20px;z-index:0;background:var(--bgimg) center/cover no-repeat;filter:blur(24px) brightness(.34) saturate(1.2);opacity:0;transition:opacity .6s;pointer-events:none}
+#mp.hasbg::before{opacity:1}
+.mp-screen{position:relative;z-index:1}
+.mp-body{grid-template-columns:minmax(260px,1fr) minmax(300px,1.2fr);align-content:start}
+.mp-hero{grid-column:1/-1;display:flex;gap:20px;align-items:center;padding:18px;border-radius:20px;background:linear-gradient(120deg,rgba(255,255,255,.12),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.16);box-shadow:0 14px 40px rgba(0,0,0,.35);backdrop-filter:blur(6px)}
+.mp-hj{flex:none;width:clamp(96px,18vw,168px);aspect-ratio:1;border-radius:16px;display:grid;place-items:center;font-size:44px;font-weight:900;background:linear-gradient(135deg,var(--a2),var(--a5));background-size:cover;background-position:center;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.mp-hj.hasimg>span{opacity:0}
+.mp-hi{min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.mp-hi small{font-size:11px;letter-spacing:.28em;color:var(--a2);font-weight:800}
+.mp-hi h2{margin:0;font-size:clamp(20px,4vw,32px);line-height:1.2;overflow-wrap:anywhere}.mp-hi h2.none{opacity:.65;font-size:clamp(16px,3vw,22px);font-weight:700}
+.mp-hi p{margin:0;opacity:.75;font-size:14px}
+.mp-chips{display:flex;flex-wrap:wrap;gap:6px}.mp-chips em{font-style:normal;font-size:11px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.12)}
+.mp-hbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.mp-pl{background:rgba(6,10,16,.5);backdrop-filter:blur(4px);transition:border-color .2s,box-shadow .2s}
+.mp-pl .av{background:linear-gradient(135deg,hsl(var(--ph,200) 75% 62%),hsl(calc(var(--ph,200) + 50) 70% 42%));color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.4)}
+.mp-pl.rdy{border-color:#46d68a;box-shadow:0 0 0 1px color-mix(in srgb,#46d68a 40%,transparent),0 0 18px color-mix(in srgb,#46d68a 18%,transparent)}
+.mp-pl.miss{border-color:color-mix(in srgb,#e5484d 60%,transparent)}
+.mp-pl .st em.rd{background:#46d68a;color:#04210f}.mp-pl .st em.no{background:color-mix(in srgb,#e5484d 40%,transparent);color:#ffd2d4}
+.mp-mine,.mp-song{background:rgba(6,10,16,.5);backdrop-filter:blur(4px)}
+@media (max-width:760px){.mp-hero{gap:14px;padding:14px}.mp-hj{width:92px;font-size:34px;border-radius:12px}}
+@media (max-width:420px){.mp-hero{flex-direction:column;align-items:center;text-align:center}.mp-hi{align-items:center}.mp-chips,.mp-hbtns{justify-content:center}}
+
+/* 곡 선택 창 */
+.mp-pick .box{width:min(560px,94vw);max-height:84vh}
+.mp-pi{cursor:pointer;display:grid;grid-template-columns:52px minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:8px 10px;border-radius:12px;border:1px solid transparent}
+.mp-pi:hover{background:rgba(255,255,255,.11)}.mp-pi.cur{border-color:var(--a2);background:color-mix(in srgb,var(--a2) 14%,transparent)}
+.mp-pi .pick{display:flex;flex-direction:column;gap:2px;text-align:left;min-width:0;align-self:stretch;justify-content:center}
+.mp-pi .pick b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mp-pi .pick small{font-size:11px;opacity:.65;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp-pi em.ok{background:color-mix(in srgb,#46d68a 28%,transparent);color:#9dffc6}.mp-pi em.no{background:color-mix(in srgb,#e5484d 35%,transparent);color:#ffd2d4}
+.mp-pi .pvb{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.12);font-size:15px;line-height:1}
+.mp-pi .pvb:hover{background:var(--a2);color:#000}
+.mp-pi .jk{width:52px;height:52px;font-size:20px}
+@media (max-width:760px){.mp-body{grid-template-columns:minmax(0,1fr)}.mp-hero,.mp-players,.mp-side{min-width:0}}

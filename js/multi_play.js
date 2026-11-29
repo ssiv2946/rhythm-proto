@@ -103,6 +103,7 @@ function mpEscape() {
   MP.escT = t; toast('멀티 중에는 일시정지가 없어요. 한 번 더 누르면 포기하고 나가요');
 }
 function mpOnFinish(res, g, forfeit) {
+  if (typeof previewStop === 'function') previewStop(true);
   clearInterval(MP.tick); mpHudShow(false);
   const uid = CLOUD.user.uid;
   const recF = { sc: res.score, cb: 0, mc: res.maxCombo, pg: 100, dn: 1, ff: forfeit ? 1 : 0, rate: Math.round(res.rate * 100) / 100, gr: res.grade, pf: res.perfect ? 1 : 0, fc: res.full ? 1 : 0, nm: myName(), lb: chartLabel(g.chart), rd: g.mp.round, ts: mpNow() };
