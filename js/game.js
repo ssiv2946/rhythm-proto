@@ -123,7 +123,7 @@ function buildResult(g) {
   const rate = g.total ? g.sumPct / g.total : 0, score = Math.round(rate * 10000), c = g.counts.slice();
   const grade = rate >= 98 ? 'S' : rate >= 90 ? 'A' : rate >= 80 ? 'B' : rate >= 70 ? 'C' : 'D';
   return { chart: g.chart, counts: c, total: g.total, rate, score, grade, maxCombo: g.maxCombo, brk: c[11],
-    perfect: c[0] === g.total, full: c[11] === 0, speed: S.speed, random: S.random, fader: S.fader };
+    perfect: c[0] === g.total, full: c[11] === 0 && g.done >= g.total, speed: S.speed, random: S.random, fader: S.fader };
 }
 function finish() {
   const g = G; if (!g || g.ended) return; g.ended = true;

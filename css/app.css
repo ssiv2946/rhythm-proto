@@ -722,3 +722,29 @@ body.padmode #pauseBtn{top:calc(12px + env(safe-area-inset-top))}
 .mo-x em{font-style:normal;font:900 10px system-ui;padding:1px 6px;border-radius:3px;background:hsl(var(--ph,200) 70% 45%);color:#fff}
 .mo-x small{font-size:8.5px;letter-spacing:.14em;opacity:.55;margin-left:auto}
 .mo-x b{font:900 14px system-ui;font-variant-numeric:tabular-nums}
+
+/* 상대 패널 큰 모드: 레인판 옆에 세로로 큼직하게 */
+#mpOpp.big{z-index:4;pointer-events:none}
+.mo.big{box-sizing:border-box;padding:8px 8px 10px;gap:6px;border-radius:12px}
+.mo.big .mo-h{font-size:13px;padding:0 2px}.mo.big .mo-h b{font-size:14px}.mo.big .mo-h span{font-size:15px}
+.mo.big .mo-x b{font-size:17px}.mo.big .mo-x u{font-size:12px}
+.mo-x u{text-decoration:none;font:800 10.5px system-ui;margin-left:4px;opacity:.7;font-variant-numeric:tabular-nums}.mo-x u.up{color:#6dffb0;opacity:1}.mo-x u.dn{color:#ff7b8a;opacity:1}
+
+/* ===== 버튼 통일: 같은 높이·모서리·호버/눌림/비활성/포커스 상태 ===== */
+.btn,.gp-exit,.mp-give,.mp-ready,.mp-big,.df{transition:background .15s,border-color .15s,transform .1s,box-shadow .15s,filter .15s;color:inherit;cursor:pointer}
+.btn:hover:not(:disabled),.gp-exit:hover:not(:disabled),.mp-ready:hover:not(:disabled),.df:hover:not(:disabled){background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.4)}
+.btn.pri:hover:not(:disabled),.mp-ready.on:hover:not(:disabled),.df.on:hover:not(:disabled){background:var(--a2);filter:brightness(1.1);border-color:transparent}
+.mp-big:hover:not(:disabled){filter:brightness(1.08)}
+.btn:active:not(:disabled),.gp-exit:active:not(:disabled),.mp-ready:active:not(:disabled),.mp-big:active:not(:disabled),.df:active:not(:disabled){transform:scale(.97)}
+.btn:disabled,.gp-exit:disabled,.mp-ready:disabled,.mp-big:disabled,.mp-give:disabled{opacity:.42;cursor:not-allowed}
+.btn:focus-visible,.gp-exit:focus-visible,.mp-give:focus-visible,.mp-ready:focus-visible,.mp-big:focus-visible,.df:focus-visible,.mp-rm:focus-visible{outline:2px solid var(--a2);outline-offset:2px}
+.mp-screen .btn,.mp-screen .gp-exit{min-height:36px;padding:7px 16px;border-radius:8px;font-size:13px;font-weight:700;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.mp-screen .btn.pri{background:var(--a2);color:#000;border-color:transparent;font-weight:800}
+.mp-screen .gp-exit kbd{font-size:10px}
+.mp-ready,.mp-big{border-radius:10px}
+.mp-ready.on{border-color:transparent}
+/* 방장 넘기기 같은 작은 버튼: .btn의 작은 버전으로 통일 */
+.mp-give{min-height:26px;padding:3px 12px;border-radius:6px;font:700 11px system-ui;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);opacity:1}
+.mp-give:hover:not(:disabled){background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.45)}
+.mp-give.arm{background:var(--a2);color:#000;border-color:transparent}
+.mp-pvbtn{white-space:nowrap}

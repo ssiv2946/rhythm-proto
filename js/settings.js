@@ -44,6 +44,7 @@ function loadSettings() {
       for (const k in s.slots) if (s.slots[k] && typeof s.slots[k].speed === 'number') s.slots[k].speed = cv(s.slots[k].speed);
       s.spdV = 2;
     }
+    if (raw.mpOppV !== 2) { s.mpOppPos = 'right'; s.mpOppV = 2; }   // 상대 패널 기본 위치를 레인판 오른쪽 큰 패널로
   } catch (e) {}
   return s;
 }

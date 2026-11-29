@@ -106,17 +106,21 @@ function mpOnFinish(res, g, forfeit) {
   if (typeof previewStop === 'function') previewStop(true);
   clearInterval(MP.tick); mpHudShow(false);
   const uid = CLOUD.user.uid;
-  const recF = { sc: res.score, cb: 0, mc: res.maxCombo, pg: 100, dn: 1, ff: forfeit ? 1 : 0, rate: Math.round(res.rate * 100) / 100, gr: res.grade, pf: res.perfect ? 1 : 0, fc: res.full ? 1 : 0, nm: myName(), lb: chartLabel(g.chart), rd: g.mp.round, ts: mpNow() };
+  const recF = { sc: res.score, cb: 0, mc: res.maxCombo, pg: 100, dn: 1, ff: forfeit ? 1 : 0, rate: Math.round(res.rate * 100) / 100, gr: res.grade, cn: res.total, pf: !forfeit && res.perfect ? 1 : 0, fc: !forfeit && res.full ? 1 : 0, nm: myName(), lb: chartLabel(g.chart), rd: g.mp.round, ts: mpNow() };
   mpLiveIn(uid, recF, true); rtcBroadcast(recF); mpRt().then(rt => rt.set(liveRef(rt, uid), recF)).catch(() => {});   // 결과는 서버에도 반드시 남김
   MP.phase = 'result'; show('#mp'); mpRender();
 }
 function mpBackToRoom() { MP.phase = 'room'; mpRender(); }
 
 /* ---------- 실시간 순위 표시 (플레이 화면) ---------- */
+/* 플레이 화면에 표시되는 정확도와 같은 값: 지금까지 판정된 노트의 평균 (점수는 전체 노트 기준이라 따로) */
+const mpRun = r => r.pg > 0 ? Math.min(100, r.sc / 100 / r.pg) : 100;
 function mpRows() {
   const cr = MP.curRound; if (!cr) return [];
-  return cr.parts.map(uid => { const l = MP.live[uid], p = MP.players.find(x => x.uid === uid); return { uid, name: (l && l.nm) || (p && p.name) || '?', sc: l && l.rd === cr.n ? l.sc : 0, pg: l && l.rd === cr.n ? l.pg : 0, cb: l && l.rd === cr.n ? l.cb : 0, dn: l && l.rd === cr.n && l.dn, ff: l && l.ff, rate: l && l.rate, gr: l && l.gr, mc: l && l.mc, lb: l && l.lb, ts: l && l.ts, seen: !!(l && l.rd === cr.n) }; })
-    .sort((a, b) => b.sc - a.sc);
+  return cr.parts.map(uid => {
+    const l0 = MP.live[uid], p = MP.players.find(x => x.uid === uid), l = l0 && l0.rd === cr.n ? l0 : null;   // 지난 라운드 기록이 섞이지 않게 라운드가 같을 때만 씀
+    return { uid, name: (l && l.nm) || (p && p.name) || '?', sc: l ? l.sc : 0, pg: l ? l.pg : 0, cb: l ? l.cb : 0, dn: l && l.dn, ff: l && l.ff, rate: l && l.rate, gr: l && l.gr, mc: l ? l.mc : 0, cn: l && l.cn, pf: l && l.pf, fc: l && l.fc, lb: l && l.lb, ts: l && l.ts, seen: !!l };
+  }).sort((a, b) => b.sc - a.sc);
 }
 function mpHudShow(on) { show('#mpHud', on); show('#mpCount', false); if (on) { mpHudLayout(); mpOppStart(); } else mpOppStop(); }
 function mpHudRender() {
@@ -156,7 +160,7 @@ function mpResultView() {
       h('div', { class: 'mr-gr' }, r.gr || '-'),
       h('div', { class: 'mr-sc' }, h('b', null, fmtScore(r.sc)),
         h('div', { class: 'mr-rate' }, h('u', { style: 'width:' + Math.min(100, r.rate || 0) + '%' })),
-        h('small', null, (r.rate !== undefined ? r.rate.toFixed(2) + '%' : '') + ' · MAX COMBO ' + (r.mc || 0)), r.ff ? h('em', { class: 'ff' }, '포기') : null)
+        h('small', null, (r.rate !== undefined ? r.rate.toFixed(2) + '%' : '') + ' · MAX COMBO ' + (r.mc || 0) + (r.cn ? ' / ' + r.cn : '')), r.ff ? h('em', { class: 'ff' }, '포기') : null)
     ] : h('div', { class: 'mr-wait' }, stale(r) ? '이탈' : '플레이 중', h('div', { class: 'mr-rate' }, h('u', { style: 'width:' + r.pg + '%' })))));
   return h('div', { class: 'mp-screen' },
     mpHead('RESULT', h('div', { class: 'mp-hbtn' }, h('button', { class: 'btn pri', onclick: mpBackToRoom }, '방으로 돌아가기'))),
@@ -176,21 +180,41 @@ function mpHudLayout() {
   hud.style.display = S.mpRank ? '' : 'none'; hud.style.zoom = (S.mpRankScale || 100) / 100;
   op.style.display = mpOppWanted() ? '' : 'none'; op.style.opacity = (S.mpOppAlpha || 85) / 100;
 }
-function mpOppStart() {
-  mpOppStop(); const cr = MP.curRound, box = $('#mpOpp'); if (!cr || !box) return;
+/* 상대 패널을 놓을 자리: 내 레인판 옆 빈 공간을 최대한 크게 (참고 이미지처럼 레인판 바로 옆에 붙임). 자리가 모자라면 null → 작은 패널로 */
+function mpOppArea(n) {
+  const K = (G && G.K) || 4, L = calcLayout(Wd, Hd, K), gap = 10;
+  const free = sd => sd === 'left' ? L.left - 8 - gap : Wd - (L.left + L.pw) - gap - 62;     // 오른쪽은 점수·일시정지 버튼 자리를 비워 둠
+  let sd = S.mpOppPos === 'left' ? 'left' : 'right'; const other = sd === 'left' ? 'right' : 'left';
+  if (free(sd) < 120 && free(other) >= 120) sd = other;
+  const w = free(sd); if (w < 120 || Hd < 340 || n < 1) return null;
+  const hud = $('#mpHud'), hudSide = S.mpRank && S.mpRankPos === sd && hud && hud.offsetHeight ? hud.offsetHeight + 8 : 0;
+  const top = (sd === 'right' ? 72 : 52) + (hudSide ? hudSide + (sd === 'left' ? 0 : 0) : 0), areaH = Hd - top - 14;
+  const cols = n === 1 ? 1 : (w >= 2 * 120 + gap ? 2 : 1), rows = Math.ceil(n / cols), maxW = 250 * (S.mpOppScale || 100) / 100;
+  const cw = Math.floor(Math.min(maxW, (w - gap * (cols - 1)) / cols)), ch = Math.floor(Math.min(640, (areaH - gap * (rows - 1)) / rows));
+  if (cw < 110 || ch - 92 < 100) return null;
+  const bw = cols * cw + gap * (cols - 1), x = sd === 'right' ? L.left + L.pw + gap : L.left - gap - bw;
+  return { x: Math.max(4, x), top, cols, cw, ch, gap, cvW: cw - 16, cvH: ch - 92 };
+}
+function mpOppStart(keep) {
+  const old = keep ? MP.opp : null; mpOppStop(); const cr = MP.curRound, box = $('#mpOpp'); if (!cr || !box) return;
   const me = CLOUD.user.uid; box.innerHTML = ''; MP.opp = {};
   if (!mpOppWanted()) return;
-  const sc = (S.mpOppScale || 100) / 100 * (innerHeight < 500 ? 0.75 : 1), W = Math.round(124 * sc), H = Math.round(176 * sc), dpr = Math.min(2, window.devicePixelRatio || 1);
-  box.style.maxWidth = ((W + 16) * 2 + 8) + 'px';
-  cr.parts.filter(u => u !== me).forEach(uid => {
+  const ids = cr.parts.filter(u => u !== me), big = S.mpOppNotes ? mpOppArea(ids.length) : null, dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (big) { box.className = 'big'; box.style.cssText = 'position:fixed;left:' + big.x + 'px;top:' + big.top + 'px;display:grid;grid-template-columns:repeat(' + big.cols + ',' + big.cw + 'px);gap:' + big.gap + 'px;align-items:start;max-width:none;'; }
+  else { box.className = ''; box.style.cssText = ''; }
+  const sc = (S.mpOppScale || 100) / 100 * (innerHeight < 500 ? 0.75 : 1), W = big ? big.cvW : Math.round(124 * sc), H = big ? big.cvH : Math.round(176 * sc);
+  if (!big) box.style.maxWidth = ((W + 16) * 2 + 8) + 'px';
+  ids.forEach(uid => {
     const o = MP.opp[uid] = { uid, ev: {}, chart: null, notes: null, label: '', rn: 'none', w: W, h: H, dpr, i0: 0, cb: 0, hue: mpHue(uid), flash: {} };
+    const ol = old && old[uid]; if (ol) Object.assign(o, { ev: ol.ev, chart: ol.chart, notes: ol.notes, label: ol.label, rn: ol.rn, K: ol.K, cb: ol.cb, d: ol.d });
     o.cv = h('canvas', { class: 'mo-cv' }); o.cv.width = W * dpr; o.cv.height = H * dpr; o.cv.style.width = W + 'px'; o.cv.style.height = H + 'px'; o.cx = o.cv.getContext('2d');
-    o.nm = h('b'); o.rk = h('i'); o.sc = h('span'); o.ft = h('div', { class: 'mo-f' }); o.tg = h('em'); o.ss = h('b'); o.sx = h('div', { class: 'mo-x' }, o.tg, h('small', null, 'SCORE'), o.ss);
-    o.el = h('div', { class: 'mo' + (S.mpOppNotes ? '' : ' txt'), style: 'width:' + (W + 16) + 'px;--ph:' + o.hue }, h('div', { class: 'mo-h' }, o.rk, o.nm, o.sc), S.mpOppNotes ? o.cv : null, o.ft, S.mpOppNotes ? o.sx : null);
+    o.nm = h('b'); o.rk = h('i'); o.sc = h('span'); o.ft = h('div', { class: 'mo-f' }); o.tg = h('em'); o.ss = h('b'); o.df = h('u'); o.sx = h('div', { class: 'mo-x' }, o.tg, h('small', null, 'SCORE'), o.ss, o.df);
+    o.el = h('div', { class: 'mo' + (S.mpOppNotes ? '' : ' txt') + (big ? ' big' : ''), style: 'width:' + (W + 16) + 'px;--ph:' + o.hue }, h('div', { class: 'mo-h' }, o.rk, o.nm, o.sc), S.mpOppNotes ? o.cv : null, o.ft, S.mpOppNotes ? o.sx : null);
     box.append(o.el);
   });
   MP.oppRun = true; MP.oppT = 0; mpOppLoop();
 }
+window.addEventListener('resize', () => { if (MP.oppRun) { clearTimeout(MP.oppRz); MP.oppRz = setTimeout(() => { if (MP.oppRun && G && G.mp) mpOppStart(true); }, 250); } });
 function mpOppStop() { MP.oppRun = false; if (MP.oppRaf) cancelAnimationFrame(MP.oppRaf); MP.oppRaf = 0; MP.opp = null; const b = $('#mpOpp'); if (b) b.innerHTML = ''; }
 function mpOppResolve(o, cr) {
   const c = mpChartsFor(cr.key).find(x => chartLabel(x) === o.label) || null; o.chart = c; o.notes = null; if (!c) return;
@@ -210,8 +234,8 @@ function mpOppIngest() {
 function mpOppTexts(rows) {
   if (!MP.opp) return;
   rows.forEach((r, i) => { const o = MP.opp[r.uid]; if (!o) return;
-    o.rk.textContent = i + 1; o.nm.textContent = r.name; o.sc.textContent = (r.sc / 100).toFixed(2) + '%';
-    o.ss.textContent = fmtScore(r.sc); o.tg.textContent = o.K ? o.K + 'B' : ''; o.ft.style.setProperty('--pg', (r.dn ? 100 : r.pg) + '%'); o.ft.textContent = r.dn ? (r.ff ? '포기' : '완주') : (o.el.classList.contains('txt') ? (r.cb > 1 ? r.cb + ' COMBO' : r.pg + '%') : ''); o.el.classList.toggle('dn', !!r.dn); });
+    o.rk.textContent = i + 1; o.nm.textContent = r.name; o.sc.textContent = mpRun(r).toFixed(2) + '%';
+    o.ss.textContent = fmtScore(r.sc); { const mm = rows.find(x => x.uid === CLOUD.user.uid), dd = mm ? r.sc - mm.sc : 0; o.df.textContent = mm ? (dd > 0 ? '+' : dd < 0 ? '-' : '±') + Math.abs(dd) : ''; o.df.className = dd > 0 ? 'up' : dd < 0 ? 'dn' : ''; } o.tg.textContent = o.K ? o.K + 'B' : ''; o.ft.style.setProperty('--pg', (r.dn ? 100 : r.pg) + '%'); o.ft.textContent = r.dn ? (r.ff ? '포기' : '완주') : (o.el.classList.contains('txt') ? (r.cb > 1 ? r.cb + ' COMBO' : r.pg + '%') : ''); o.el.classList.toggle('dn', !!r.dn); });
 }
 function mpOppLoop() {
   if (!MP.oppRun) return; MP.oppRaf = requestAnimationFrame(mpOppLoop);
@@ -224,7 +248,7 @@ function mpOppDraw(o, t) {
   const bg = c.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, 'rgba(4,7,13,.94)'); bg.addColorStop(1, 'hsla(' + hue + ',55%,16%,.92)'); c.fillStyle = bg; c.fillRect(0, 0, W, H);
   const hide = o.rn && o.rn !== 'none' && o.rn !== 'mirror';
   if (!o.notes || hide) { c.fillStyle = 'rgba(255,255,255,.45)'; c.font = '700 11px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(hide ? '랜덤 사용 중' : o.label ? '채보 없음' : '대기 중', W / 2, H / 2); return; }
-  const K = o.K, lw = W / K, jy = H * 0.84, win = 1100, pm = jy / win, nh = Math.max(4, lw * 0.28), mir = o.rn === 'mirror';
+  const K = o.K, lw = W / K, jy = H * 0.84, win = Math.max(700, Math.min(2200, typeof approachMs === 'function' ? approachMs() : 1100)), pm = jy / win, nh = Math.max(4, lw * 0.28), mir = o.rn === 'mirror';
   for (let k = 0; k < K; k++) { if (k % 2) { c.fillStyle = 'rgba(255,255,255,.035)'; c.fillRect(k * lw, 0, lw, H); } }
   c.strokeStyle = 'rgba(255,255,255,.08)'; c.lineWidth = 1; for (let k = 1; k < K; k++) { c.beginPath(); c.moveTo(k * lw, 0); c.lineTo(k * lw, H); c.stroke(); }
   const arr = o.notes; while (o.i0 < arr.length && (arr[o.i0].end || arr[o.i0].t) < t - 300) o.i0++;
