@@ -680,3 +680,45 @@ body.padmode #pauseBtn{top:calc(12px + env(safe-area-inset-top))}
 .mr-list .mr-row:first-child .rk{color:#ffe066;text-shadow:0 0 12px rgba(255,200,60,.6)}
 .mp-pl .st em.rd{background:#46d68a!important;color:#04210f!important}
 .mp-pl{min-height:158px}
+
+/* 플레이 중 표시 */
+.mp-live{display:flex;align-items:center;gap:10px;margin-bottom:12px;padding:9px 14px;border-radius:8px;background:linear-gradient(90deg,rgba(255,176,46,.28),rgba(255,176,46,.06));border:1px solid rgba(255,176,46,.55);font-size:12px}
+.mp-live i{width:9px;height:9px;border-radius:50%;background:#ffb02e;box-shadow:0 0 10px #ffb02e;animation:mplv 1.2s infinite}
+.mp-live b{font-size:13px;letter-spacing:.1em;color:#ffcf6b}.mp-live span{opacity:.85}
+@keyframes mplv{50%{opacity:.35}}
+.mp-pl.busy{border-color:#ffb02e;background:linear-gradient(180deg,hsl(36 70% 22% / .8),rgba(6,10,16,.62) 70%)}
+.mp-pl .st em.pl{background:#ffb02e!important;color:#2a1700!important}
+
+/* ===== 참고 이미지(DJMAX 오픈매치)에 더 가깝게: 방 목록 2열 · 모드 배지 · 주황 선택 강조 ===== */
+.mp-wrap:has(.mp-entry){place-items:start center;padding-top:22px}
+.mp-entry{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:14px;width:min(1040px,100%)}
+.mp-entry .mp-box{flex:none;width:100%;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px}
+.mp-entry .mp-big{flex-direction:row;align-items:baseline;gap:10px;padding:11px 22px;border-radius:8px}
+.mp-entry .mp-big b{font-size:17px}.mp-entry .mp-big small{font-size:12px}
+.mp-entry .mp-or{display:none}
+.mp-entry .mp-join{flex:1 1 240px;max-width:360px}.mp-entry .mp-code{font-size:15px;padding:10px 12px;border-radius:8px}
+.mp-entry .mp-lib{flex:1 0 100%;text-align:left}
+.mp-rooms{max-width:none;flex:none;width:100%}
+.rm-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:none;overflow:visible}
+.mp-rm{grid-template-columns:62px minmax(0,1fr) auto;gap:12px;align-items:stretch;padding:0 14px 0 0;min-height:64px;border-radius:4px;background:rgba(18,22,30,.82);border:1px solid rgba(255,255,255,.1);isolation:isolate}
+.mp-rm:hover:not(:disabled),.mp-rm:focus-visible{transform:none;background:rgba(30,26,18,.9);border-color:#ff9a1f;box-shadow:0 0 0 1px #ff9a1f,0 0 16px rgba(255,154,31,.35)}
+.rm-jbg{position:absolute;inset:0;z-index:-1;background-size:cover;background-position:center;opacity:0;transition:opacity .3s}
+.rm-jbg.hasimg{opacity:.2;-webkit-mask-image:linear-gradient(90deg,transparent 15%,#000);mask-image:linear-gradient(90deg,transparent 15%,#000)}
+.rm-ic{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:linear-gradient(160deg,#2fb86f,#157a43);color:#fff}
+.rm-ic b{font:900 22px system-ui;line-height:1}.rm-ic small{font:800 8.5px system-ui;letter-spacing:.06em;opacity:.9}
+.mp-rm.play .rm-ic{background:linear-gradient(160deg,#ffa62b,#c86a00)}.mp-rm.full .rm-ic{background:linear-gradient(160deg,#e5484d,#9b1f26)}
+.mp-rm .rm-bar,.mp-rm .rm-pips{display:none}
+.mp-rm .rm-i{align-self:center;gap:5px;padding:8px 0}
+.rm-t b{font-size:14.5px;font-weight:800}
+.rm-sub{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
+.rm-sub em{font-style:normal;font-size:10px;font-weight:700;padding:1px 7px;border-radius:3px;background:rgba(255,255,255,.1);color:rgba(255,255,255,.78);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rm-sub em.no{background:rgba(229,72,77,.35);color:#ffd2d4}
+.rm-cnt{align-self:center;display:flex;align-items:baseline;gap:1px;font-variant-numeric:tabular-nums}
+.rm-cnt b{font:900 22px system-ui;color:#5be39a}.rm-cnt span{font:700 13px system-ui;opacity:.7}
+.mp-rm.play .rm-cnt b{color:#ffb84d}.mp-rm.full .rm-cnt b{color:#ff7b80}
+@media (max-width:760px){.rm-list{grid-template-columns:minmax(0,1fr)}}
+/* 상대 패널 하단: 키 종류 + SCORE (참고 이미지의 4B / SCORE 표기) */
+.mo-x{display:flex;align-items:center;gap:6px;padding:2px 2px 0}
+.mo-x em{font-style:normal;font:900 10px system-ui;padding:1px 6px;border-radius:3px;background:hsl(var(--ph,200) 70% 45%);color:#fff}
+.mo-x small{font-size:8.5px;letter-spacing:.14em;opacity:.55;margin-left:auto}
+.mo-x b{font:900 14px system-ui;font-variant-numeric:tabular-nums}

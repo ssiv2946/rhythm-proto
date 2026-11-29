@@ -37,6 +37,16 @@ function mpHostUid() {
   if (act.some(p => p.uid === MP.room.hostUid)) return MP.room.hostUid;
   return act.slice().sort((a, b) => a.joinedAt - b.joinedAt)[0]?.uid || '';
 }
+/* 지금 이 방에서 진행 중인 라운드 (늦게 들어온 사람도 '플레이 중'을 알 수 있게). 실시간 기록이 있으면 그걸로, 없으면 시작 시각+곡 길이로 판단 */
+function mpRound() {
+  const R = MP.room; if (!R || !R.round || !R.startAt || typeof mpNow !== 'function') return null;
+  const now = mpNow(), parts = R.parts || [], len = ((R.song && R.song.len) || 240) * 1000;
+  if (now > R.startAt + len + 25000) return null;
+  const rows = parts.map(uid => { const l = (MP.live || {})[uid]; return l && l.rd === R.round ? l : null; });
+  const fin = l => l.dn || now - (l.ts || 0) > MP_STALE_LIVE;
+  if (rows.length && rows.every(l => l && fin(l))) return null;
+  return { parts, countdown: now < R.startAt, done: rows.filter(l => l && fin(l)).length };
+}
 const mpIsHost = () => !!CLOUD.user && mpHostUid() === CLOUD.user.uid;
 const mpHas = (p, key) => !!key && (p.keys || []).includes(key);
 const fb = () => CLOUD.fb, rdoc = code => fb().fs.doc(fb().db, 'rooms', code), pdoc = (code, uid) => fb().fs.doc(fb().db, 'rooms', code, 'players', uid);
@@ -152,7 +162,7 @@ function mpSig() {
   const R = MP.room || {}, u = CLOUD.user;
   return JSON.stringify([MP.code, MP.phase, MP.pick, MP.joining, MP.listing, MP.roomsErr, MP.rtErr, MP.giveArm, MP.pvOff, !!(MP.lib), (MP.lib || []).length,
     u && u.uid, CLOUD.on, S.preview, R.hostUid, R.song, R.startAt, R.state,
-    MP.players.map(p => [p.uid, p.name, p.ready, p.chartId, p.chartLabel, (p.keys || []).length, mpActive(p)]),
+    MP.players.map(p => [p.uid, p.name, p.ready, p.chartId, p.chartLabel, (p.keys || []).length, mpActive(p)]), (() => { const r = mpRound(); return r ? [1, r.countdown, r.done] : 0; })(), R.round,
     (MP.rooms || []).map(r => [r.code, r.n, r.R.song && r.R.song.key, r.R.startAt])]);
 }
 function mpRender(force) {
@@ -191,14 +201,14 @@ function mpRoomList() {
   const rooms = MP.rooms || [], gm = rooms.length ? _gm() : null;
   const cards = rooms.map(({ code, R, n }) => {
     const song = R.song, full = n >= MP_MAX, g = song ? mpGroupOf(song.key) : null, play = mpPlaying(R);
-    const pips = h('span', { class: 'rm-pips' }, Array.from({ length: MP_MAX }, (_, i) => h('i', { class: i < n ? 'on' : '' })));
+    const st = full ? ['×', 'FULL'] : play ? ['P', 'PLAYING'] : ['F', 'OPEN'];
     return h('button', { class: 'mp-rm' + (full ? ' full' : '') + (play ? ' play' : ''), style: '--rh:' + mpHue(code), disabled: MP.joining || full, onclick: () => mpJoin(code) },
-      h('i', { class: 'rm-bar' }),
-      h('div', { class: 'jk', 'data-jg': g ? g.gid : '', style: '--sh:' + mpHue(code) }, h('span', null, song ? song.title.slice(0, 1).toUpperCase() : '?')),
+      h('div', { class: 'rm-jbg', 'data-jg': g ? g.gid : '' }),
+      h('div', { class: 'rm-ic' }, h('b', null, st[0]), h('small', null, st[1])),
       h('div', { class: 'rm-i' },
-        h('div', { class: 'rm-t' }, h('em', { class: 'rm-bd' }, full ? 'FULL' : play ? 'PLAYING' : 'OPEN'), h('b', null, song ? song.title : '곡 선택 중')),
-        h('small', null, (song && song.artist ? song.artist + ' · ' : '') + (R.hostName || '방장'))),
-      h('div', { class: 'rm-s' }, pips, h('span', { class: 'rm-n' }, n + '/' + MP_MAX), h('small', null, '#' + code), song && !g ? h('em', { class: 'no' }, '곡 없음') : null));
+        h('div', { class: 'rm-t' }, h('b', null, song ? song.title : '곡 선택 중')),
+        h('div', { class: 'rm-sub' }, h('em', null, R.hostName || '방장'), song && song.artist ? h('em', null, song.artist) : null, h('em', null, '#' + code), song && !g ? h('em', { class: 'no' }, '곡 없음') : null)),
+      h('div', { class: 'rm-cnt' }, h('b', null, n), h('span', null, '/' + MP_MAX)));
   });
   return h('div', { class: 'mp-rooms' },
     h('div', { class: 'rm-h' }, h('b', null, '열린 방'), h('button', { class: 'btn', disabled: MP.listing, onclick: () => mpListRooms(true) }, MP.listing ? '불러오는 중…' : '↻ 새로고침')),
@@ -246,16 +256,17 @@ const mpHue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charC
 
 function mpRoomView() {
   const R = MP.room, host = mpHostUid(), me = mpMe(), song = R.song, isHost = mpIsHost();
-  const act = MP.players.filter(mpActive);
+  const act = MP.players.filter(mpActive), round = mpRound();
+  clearTimeout(MP.rndT); if (round) MP.rndT = setTimeout(() => mpRender(), 3000);   // 진행 중인 동안은 끝났는지 주기적으로 확인
   const rows = act.map((p, i) => {
-    const has = song ? mpHas(p, song.key) : null, rd = !!p.ready && has !== false, hostP = p.uid === host;
-    return h('div', { class: 'mp-pl' + (p.uid === CLOUD.user.uid ? ' me' : '') + (rd ? ' rdy' : '') + (has === false ? ' miss' : '') + (hostP ? ' host' : ''), style: '--ph:' + mpHue(p.uid) },
+    const has = song ? mpHas(p, song.key) : null, hostP = p.uid === host, inR = !!round && round.parts.includes(p.uid), lv = inR && (MP.live || {})[p.uid], busy = inR && !(lv && lv.rd === R.round && (lv.dn || mpNow() - (lv.ts || 0) > MP_STALE_LIVE)), rd = !busy && !!p.ready && has !== false;
+    return h('div', { class: 'mp-pl' + (p.uid === CLOUD.user.uid ? ' me' : '') + (rd ? ' rdy' : '') + (busy ? ' busy' : '') + (has === false ? ' miss' : '') + (hostP ? ' host' : ''), style: '--ph:' + mpHue(p.uid) },
       h('span', { class: 'pl-no' }, 'P' + (i + 1)),
       hostP ? h('i', { class: 'crown' }, mpCrown(), '방장') : null,
       h('div', { class: 'av' }, (p.name || '?').slice(0, 1).toUpperCase()),
       h('b', { class: 'pl-nm' }, p.name),
       h('small', { class: 'pl-ch' }, !song ? '곡 선택 대기' : has ? (p.chartLabel || '난이도 선택 중') : '이 곡이 없어요'),
-      h('div', { class: 'st' }, h('em', { class: rd ? 'rd' : has === false ? 'no' : '' }, has === false ? '곡 없음' : p.ready ? 'READY' : '대기'),
+      h('div', { class: 'st' }, h('em', { class: busy ? 'pl' : rd ? 'rd' : has === false ? 'no' : '' }, busy ? '● PLAYING' : has === false ? '곡 없음' : p.ready ? 'READY' : '대기'),
         isHost && p.uid !== CLOUD.user.uid ? h('button', { class: 'mp-give' + (MP.giveArm === p.uid ? ' arm' : ''), onclick: () => mpGiveHost(p) }, MP.giveArm === p.uid ? '정말 넘길까요?' : '방장 넘기기') : null));
   });
   for (let i = act.length; i < MP_MAX; i++) rows.push(h('div', { class: 'mp-pl empty' }, h('span', { class: 'pl-no' }, 'P' + (i + 1)), h('div', { class: 'av' }, '＋'), h('b', { class: 'pl-nm' }, '비어 있음'), h('small', { class: 'pl-ch' }, '초대 링크로 친구를 불러요')));
@@ -281,15 +292,15 @@ function mpRoomView() {
       h('button', { class: 'btn pri', onclick: () => $('#file').click() }, '＋ .osz 불러오기'));
   }
   const holders = song ? act.filter(p => mpHas(p, song.key)) : [], allReady = !!song && holders.length >= 1 && holders.every(p => p.ready);
-  const canStart = allReady && !!(me && me.ready) && !MP.rtErr;
+  const canStart = allReady && !!(me && me.ready) && !MP.rtErr && !round;
   const foot = h('div', { class: 'mp-foot' },
-    h('span', { class: 'mp-stat' + (allReady ? ' ok' : '') }, MP.rtErr ? '실시간 서버 오류: ' + MP.rtErr : !song ? '곡이 정해지면 시작할 수 있어요' : allReady ? (isHost ? '전원 준비 완료! START를 눌러요' : '전원 준비 완료! 방장이 시작해요') : '곡을 가진 사람이 모두 준비하면 시작할 수 있어요'),
+    h('span', { class: 'mp-stat' + (allReady ? ' ok' : '') }, MP.rtErr ? '실시간 서버 오류: ' + MP.rtErr : round ? (round.countdown ? '곧 라운드가 시작돼요' : '다른 사람들이 플레이 중이에요. 끝나면 시작할 수 있어요') : !song ? '곡이 정해지면 시작할 수 있어요' : allReady ? (isHost ? '전원 준비 완료! START를 눌러요' : '전원 준비 완료! 방장이 시작해요') : '곡을 가진 사람이 모두 준비하면 시작할 수 있어요'),
     isHost ? h('button', { class: 'btn pri', disabled: !canStart, onclick: mpStart }, 'START') : null);
   const view = h('div', { class: 'mp-screen' },
     mpHead('ROOM ' + MP.code, h('div', { class: 'mp-hbtn' }, h('button', { class: 'btn', onclick: mpCopyLink }, '초대 링크 복사'), h('button', { class: 'gp-exit', onclick: mpLeave }, '나가기'))),
     h('div', { class: 'mp-body' },
       hero,
-      h('div', { class: 'mp-players' }, h('h3', null, 'PLAYERS ', h('b', null, act.length + '/' + MP_MAX)), h('div', { class: 'mp-plg' }, rows)),
+      h('div', { class: 'mp-players' }, round ? h('div', { class: 'mp-live' }, h('i', null), h('b', null, round.countdown ? '곧 시작' : '플레이 중'), h('span', null, round.parts.includes(CLOUD.user.uid) ? '' : '이번 라운드가 끝나면 같이 할 수 있어요 (' + round.done + '/' + round.parts.length + ' 완료)')) : null, h('h3', null, 'PLAYERS ', h('b', null, act.length + '/' + MP_MAX)), h('div', { class: 'mp-plg' }, rows)),
       h('div', { class: 'mp-side' }, mine, foot)));
   if (MP.pick) view.append(mpPicker(act));
   setTimeout(() => mpPaintJackets(view), 0);

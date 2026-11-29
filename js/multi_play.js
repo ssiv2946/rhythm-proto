@@ -43,7 +43,7 @@ function mpLiveChanged() { if (liveTimer) return; liveTimer = setTimeout(() => {
 
 /* ---------- 시작 (방장) ---------- */
 async function mpStart() {
-  const R = MP.room, song = R && R.song, me = mpMe(); if (!song || !me || !me.ready || !mpIsHost()) return;
+  const R = MP.room, song = R && R.song, me = mpMe(); if (!song || !me || !me.ready || !mpIsHost()) return; if (mpRound()) return toast('아직 플레이 중인 사람이 있어요');
   try { await mpRt(); } catch (e) { return toast('실시간 서버에 연결하지 못했어요: ' + (e.message || e)); }
   const parts = MP.players.filter(p => mpActive(p) && mpHas(p, song.key) && p.ready && p.chartId).map(p => p.uid);
   try { await fb().fs.updateDoc(rdoc(MP.code), { round: (R.round || 0) + 1, startAt: mpNow() + MP_COUNTDOWN, parts, songKey: song.key, updatedAt: Date.now() }); } catch (e) { toast('시작하지 못했어요'); }
@@ -185,8 +185,8 @@ function mpOppStart() {
   cr.parts.filter(u => u !== me).forEach(uid => {
     const o = MP.opp[uid] = { uid, ev: {}, chart: null, notes: null, label: '', rn: 'none', w: W, h: H, dpr, i0: 0, cb: 0, hue: mpHue(uid), flash: {} };
     o.cv = h('canvas', { class: 'mo-cv' }); o.cv.width = W * dpr; o.cv.height = H * dpr; o.cv.style.width = W + 'px'; o.cv.style.height = H + 'px'; o.cx = o.cv.getContext('2d');
-    o.nm = h('b'); o.rk = h('i'); o.sc = h('span'); o.ft = h('div', { class: 'mo-f' });
-    o.el = h('div', { class: 'mo' + (S.mpOppNotes ? '' : ' txt'), style: 'width:' + (W + 16) + 'px;--ph:' + o.hue }, h('div', { class: 'mo-h' }, o.rk, o.nm, o.sc), S.mpOppNotes ? o.cv : null, o.ft);
+    o.nm = h('b'); o.rk = h('i'); o.sc = h('span'); o.ft = h('div', { class: 'mo-f' }); o.tg = h('em'); o.ss = h('b'); o.sx = h('div', { class: 'mo-x' }, o.tg, h('small', null, 'SCORE'), o.ss);
+    o.el = h('div', { class: 'mo' + (S.mpOppNotes ? '' : ' txt'), style: 'width:' + (W + 16) + 'px;--ph:' + o.hue }, h('div', { class: 'mo-h' }, o.rk, o.nm, o.sc), S.mpOppNotes ? o.cv : null, o.ft, S.mpOppNotes ? o.sx : null);
     box.append(o.el);
   });
   MP.oppRun = true; MP.oppT = 0; mpOppLoop();
@@ -211,7 +211,7 @@ function mpOppTexts(rows) {
   if (!MP.opp) return;
   rows.forEach((r, i) => { const o = MP.opp[r.uid]; if (!o) return;
     o.rk.textContent = i + 1; o.nm.textContent = r.name; o.sc.textContent = (r.sc / 100).toFixed(2) + '%';
-    o.ft.style.setProperty('--pg', (r.dn ? 100 : r.pg) + '%'); o.ft.textContent = r.dn ? (r.ff ? '포기' : '완주') : (o.el.classList.contains('txt') ? (r.cb > 1 ? r.cb + ' COMBO' : r.pg + '%') : ''); o.el.classList.toggle('dn', !!r.dn); });
+    o.ss.textContent = fmtScore(r.sc); o.tg.textContent = o.K ? o.K + 'B' : ''; o.ft.style.setProperty('--pg', (r.dn ? 100 : r.pg) + '%'); o.ft.textContent = r.dn ? (r.ff ? '포기' : '완주') : (o.el.classList.contains('txt') ? (r.cb > 1 ? r.cb + ' COMBO' : r.pg + '%') : ''); o.el.classList.toggle('dn', !!r.dn); });
 }
 function mpOppLoop() {
   if (!MP.oppRun) return; MP.oppRaf = requestAnimationFrame(mpOppLoop);
