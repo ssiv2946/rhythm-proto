@@ -92,7 +92,7 @@ function mpPush(g, ts) {
   const sc = g.total ? Math.round(g.sumPct / g.total * 10000) : 0, pg = g.total ? Math.round(g.done / g.total * 100) : 0;
   const ev = g.paused ? '' : mpEvents(g, nowT()), sig = sc + '|' + g.combo + '|' + pg + '|' + ev;
   MP.lastPush = now; if (sig === MP.lastSig) return; MP.lastSig = sig;
-  const rec = { sc, cb: g.combo, mc: g.maxCombo, pg, dn: 0, nm: myName(), lb: chartLabel(g.chart), rd: g.mp.round, rn: S.random || 'none', ev, ts: mpNow() };
+  const rec = { sc, cb: g.combo, mc: g.maxCombo, pg, dn: 0, nm: myName(), lb: chartLabel(g.chart), rd: g.mp.round, rn: S.random || 'none', ev, sp: Math.round(nowT()), ts: mpNow() };
   mpLiveIn(CLOUD.user.uid, rec);                                       // 내 기록은 서버를 거치지 않고 바로 내 화면에 반영
   rtcBroadcast(rec);                                                   // 열려 있는 직접 연결로는 항상 전송
   if (!direct) MP.rt.set(liveRef(MP.rt, CLOUD.user.uid), rec).catch(() => {});   // 전원과 직접 연결이 아니면 서버(RTDB)로도
@@ -146,11 +146,12 @@ function mpResultView() {
   const pod = (r, i) => h('div', { class: 'mr-pod p' + (i + 1) + (r.uid === me ? ' me' : ''), style: '--gc:' + (GC[r.gr] || '#fff') },
     h('div', { class: 'mr-av' }, (r.name || '?').slice(0, 1).toUpperCase(), h('em', null, i + 1)),
     h('b', { class: 'mr-pn' }, r.name), h('span', { class: 'mr-ps' }, fmtScore(r.sc)),
-    h('small', null, (r.gr || '') + (r.rate !== undefined ? ' · ' + r.rate.toFixed(2) + '%' : '')), h('div', { class: 'mr-bar' }, h('u', null, i === 0 ? '1ST' : i === 1 ? '2ND' : '3RD')));
+    h('small', null, (r.gr || '') + (r.rate !== undefined ? ' · ' + r.rate.toFixed(2) + '%' : '')), r.pf ? h('em', { class: 'mr-tag pf' }, 'PERFECT PLAY') : r.fc ? h('em', { class: 'mr-tag fc' }, 'FULL COMBO') : null, h('div', { class: 'mr-bar' }, h('u', null, i === 0 ? '1ST' : i === 1 ? '2ND' : '3RD')));
+  const win = allDone && fin.length >= 2 && !fin[0].ff ? h('div', { class: 'mr-win' }, mpCrown(), h('small', null, 'WINNER'), h('b', null, fin[0].name)) : null;
   const podium = allDone && fin.length >= 2 ? h('div', { class: 'mr-podium n' + Math.min(3, fin.length) }, [1, 0, 2].filter(i => fin[i]).map(i => pod(fin[i], i))) : null;
   const list = rows.map((r, i) => h('div', { class: 'mr-row' + (r.uid === me ? ' me' : '') + (r.dn ? '' : ' wait'), style: '--gc:' + (GC[r.gr] || 'var(--a2)') },
     h('i', { class: 'rk' }, r.dn ? i + 1 : '–'),
-    h('div', { class: 'mr-who' }, h('b', null, r.name), h('small', null, r.lb || '')),
+    h('div', { class: 'mr-who' }, h('b', null, r.name, r.pf ? h('em', { class: 'mr-tag pf' }, 'PP') : r.fc ? h('em', { class: 'mr-tag fc' }, 'FC') : null), h('small', null, r.lb || '')),
     r.dn ? [
       h('div', { class: 'mr-gr' }, r.gr || '-'),
       h('div', { class: 'mr-sc' }, h('b', null, fmtScore(r.sc)),
@@ -162,7 +163,7 @@ function mpResultView() {
     h('div', { class: 'mp-wrap top' }, h('div', { class: 'mr-box' },
       h('div', { class: 'mr-song' }, h('small', null, 'ROUND ' + (cr ? cr.n : '')), h('b', null, song ? song.title : '')),
       h('div', { class: 'mp-stat' + (allDone ? ' ok' : '') }, allDone ? '최종 순위 · 정확도 기준 100만점이라 난이도가 달라도 같은 기준이에요' : '다른 사람이 끝나길 기다리는 중…'),
-      podium, h('div', { class: 'mr-list' }, list))));
+      win, podium, h('div', { class: 'mr-list' }, list))));
 }
 
 
@@ -182,10 +183,10 @@ function mpOppStart() {
   const sc = (S.mpOppScale || 100) / 100 * (innerHeight < 500 ? 0.75 : 1), W = Math.round(124 * sc), H = Math.round(176 * sc), dpr = Math.min(2, window.devicePixelRatio || 1);
   box.style.maxWidth = ((W + 16) * 2 + 8) + 'px';
   cr.parts.filter(u => u !== me).forEach(uid => {
-    const o = MP.opp[uid] = { uid, ev: {}, chart: null, notes: null, label: '', rn: 'none', w: W, h: H, dpr, i0: 0 };
+    const o = MP.opp[uid] = { uid, ev: {}, chart: null, notes: null, label: '', rn: 'none', w: W, h: H, dpr, i0: 0, cb: 0, hue: mpHue(uid), flash: {} };
     o.cv = h('canvas', { class: 'mo-cv' }); o.cv.width = W * dpr; o.cv.height = H * dpr; o.cv.style.width = W + 'px'; o.cv.style.height = H + 'px'; o.cx = o.cv.getContext('2d');
     o.nm = h('b'); o.rk = h('i'); o.sc = h('span'); o.ft = h('div', { class: 'mo-f' });
-    o.el = h('div', { class: 'mo' + (S.mpOppNotes ? '' : ' txt'), style: 'width:' + (W + 16) + 'px' }, h('div', { class: 'mo-h' }, o.rk, o.nm, o.sc), S.mpOppNotes ? o.cv : null, o.ft);
+    o.el = h('div', { class: 'mo' + (S.mpOppNotes ? '' : ' txt'), style: 'width:' + (W + 16) + 'px;--ph:' + o.hue }, h('div', { class: 'mo-h' }, o.rk, o.nm, o.sc), S.mpOppNotes ? o.cv : null, o.ft);
     box.append(o.el);
   });
   MP.oppRun = true; MP.oppT = 0; mpOppLoop();
@@ -200,7 +201,9 @@ function mpOppIngest() {
   for (const uid in MP.opp) {
     const o = MP.opp[uid], l = MP.live[uid]; if (!l || l.rd !== cr.n) continue;
     if (l.lb && l.lb !== o.label) { o.label = l.lb; mpOppResolve(o, cr); }
-    o.rn = l.rn || 'none';
+    o.rn = l.rn || 'none'; o.cb = l.cb || 0;
+    // 상대 곡 진행 위치(sp)를 받은 시각만큼 보정해 '지금 상대의 시간'을 알아내고, 내 시간과의 차이를 기억해 패널을 상대 기준으로 그림
+    if (l.sp !== undefined && l.ts && G && G.mp) { const d = l.sp + (mpNow() - l.ts) - nowT(); if (Math.abs(d) < 2500) o.d = o.d === undefined ? d : o.d * 0.7 + d * 0.3; }
     if (l.ev) l.ev.split(',').forEach(tok => { const p = tok.split('.'); if (p.length === 3) o.ev[parseInt(p[0], 36) + '.' + p[1]] = parseInt(p[2], 36); });
   }
 }
@@ -208,34 +211,40 @@ function mpOppTexts(rows) {
   if (!MP.opp) return;
   rows.forEach((r, i) => { const o = MP.opp[r.uid]; if (!o) return;
     o.rk.textContent = i + 1; o.nm.textContent = r.name; o.sc.textContent = (r.sc / 100).toFixed(2) + '%';
-    o.ft.textContent = r.dn ? (r.ff ? '포기' : '완주') : (r.cb > 1 ? r.cb + ' COMBO' : r.pg + '%'); o.el.classList.toggle('dn', !!r.dn); });
+    o.ft.style.setProperty('--pg', (r.dn ? 100 : r.pg) + '%'); o.ft.textContent = r.dn ? (r.ff ? '포기' : '완주') : (o.el.classList.contains('txt') ? (r.cb > 1 ? r.cb + ' COMBO' : r.pg + '%') : ''); o.el.classList.toggle('dn', !!r.dn); });
 }
 function mpOppLoop() {
   if (!MP.oppRun) return; MP.oppRaf = requestAnimationFrame(mpOppLoop);
   const now = performance.now(); if (now - MP.oppT < 33 || !G || !G.mp || G.paused || !S.mpOppNotes) return; MP.oppT = now;
-  const t = (AC.currentTime - G.t0) * 1000 - (rtcAllOpen() ? MP_OPP_DELAY_P2P : MP_OPP_DELAY);
-  for (const uid in MP.opp) mpOppDraw(MP.opp[uid], t);
+  const base = nowT() - (rtcAllOpen() ? MP_OPP_DELAY_P2P : MP_OPP_DELAY);
+  for (const uid in MP.opp) mpOppDraw(MP.opp[uid], base + (MP.opp[uid].d || 0));
 }
 function mpOppDraw(o, t) {
-  const c = o.cx, W = o.w, H = o.h; c.setTransform(o.dpr, 0, 0, o.dpr, 0, 0); c.clearRect(0, 0, W, H);
-  c.fillStyle = 'rgba(5,9,16,.88)'; c.fillRect(0, 0, W, H);
+  const c = o.cx, W = o.w, H = o.h, hue = o.hue || 200; c.setTransform(o.dpr, 0, 0, o.dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const bg = c.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, 'rgba(4,7,13,.94)'); bg.addColorStop(1, 'hsla(' + hue + ',55%,16%,.92)'); c.fillStyle = bg; c.fillRect(0, 0, W, H);
   const hide = o.rn && o.rn !== 'none' && o.rn !== 'mirror';
   if (!o.notes || hide) { c.fillStyle = 'rgba(255,255,255,.45)'; c.font = '700 11px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(hide ? '랜덤 사용 중' : o.label ? '채보 없음' : '대기 중', W / 2, H / 2); return; }
   const K = o.K, lw = W / K, jy = H * 0.84, win = 1100, pm = jy / win, nh = Math.max(4, lw * 0.28), mir = o.rn === 'mirror';
-  c.strokeStyle = 'rgba(255,255,255,.07)'; c.lineWidth = 1; for (let k = 1; k < K; k++) { c.beginPath(); c.moveTo(k * lw, 0); c.lineTo(k * lw, H); c.stroke(); }
+  for (let k = 0; k < K; k++) { if (k % 2) { c.fillStyle = 'rgba(255,255,255,.035)'; c.fillRect(k * lw, 0, lw, H); } }
+  c.strokeStyle = 'rgba(255,255,255,.08)'; c.lineWidth = 1; for (let k = 1; k < K; k++) { c.beginPath(); c.moveTo(k * lw, 0); c.lineTo(k * lw, H); c.stroke(); }
   const arr = o.notes; while (o.i0 < arr.length && (arr[o.i0].end || arr[o.i0].t) < t - 300) o.i0++;
+  const flashes = [];
   for (let i = o.i0; i < arr.length; i++) {
     const n = arr[i]; if (n.t > t + win + 60) break;
-    const L = mir ? K - 1 - n.lane : n.lane, pc = o.ev[Math.round(n.t) + '.' + L], x = L * lw, y = jy - (n.t - t) * pm;
+    const L = mir ? K - 1 - n.lane : n.lane, x = L * lw, y = jy - (n.t - t) * pm;
+    let pc = o.ev[Math.round(n.t) + '.' + L]; if (pc !== undefined && t < n.t - 12) pc = undefined;   // 판정 정보가 먼저 와도 노트가 판정선에 닿기 전엔 평범한 노트로 계속 내려오게
     if (pc === undefined) {
       if (n.end) { const y2 = jy - (n.end - t) * pm; c.fillStyle = 'rgba(110,170,255,.45)'; c.fillRect(x + lw * .28, y2, lw * .44, y - y2); }
       c.fillStyle = L % 2 ? '#6ab7ff' : '#ffffff'; c.fillRect(x + 1.5, y - nh, lw - 3, nh);
     } else if (pc === 0) { c.fillStyle = 'rgba(255,70,90,.4)'; c.fillRect(x + 1.5, y - nh, lw - 3, nh); }
     else {
       const col = judgeColor({ pct: pc * 10, brk: false });
-      if (n.end && t < n.end) { const y2 = jy - (n.end - t) * pm; c.fillStyle = col; c.globalAlpha = .55; c.fillRect(x + lw * .28, Math.max(0, y2), lw * .44, jy - Math.max(0, y2)); c.globalAlpha = 1; }
-      const age = t - n.t; if (age >= 0 && age < 280) { c.globalAlpha = 1 - age / 280; c.fillStyle = col; c.fillRect(x + 1, jy - nh * 2.2 - age * 0.04, lw - 2, nh * 2.2); c.globalAlpha = 1; }
+      if (n.end && t < n.end) { const y2 = jy - (n.end - t) * pm; c.fillStyle = col; c.globalAlpha = .55; c.fillRect(x + lw * .28, Math.max(0, y2), lw * .44, jy - Math.max(0, y2)); c.globalAlpha = 1; flashes.push([x, col, .5]); }
+      const age = t - n.t; if (age >= 0 && age < 280) { c.globalAlpha = 1 - age / 280; c.fillStyle = col; c.fillRect(x + 1, jy - nh * 2.2 - age * 0.04, lw - 2, nh * 2.2); c.globalAlpha = 1; flashes.push([x, col, 1 - age / 280]); }
     }
   }
-  c.fillStyle = 'rgba(255,255,255,.6)'; c.fillRect(0, jy, W, 2);
+  flashes.forEach(([x, col, a]) => { const g = c.createLinearGradient(0, jy - H * .38, 0, jy); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, col); c.globalAlpha = .38 * a; c.fillStyle = g; c.fillRect(x, jy - H * .38, lw, H * .38); c.globalAlpha = 1; });
+  // 콤보 (가운데 위)
+  if (o.cb > 1) { c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = 'rgba(255,255,255,.55)'; c.font = '800 8px system-ui'; c.fillText('COMBO', W / 2, H * .25 - 16); c.fillStyle = 'rgba(255,255,255,.92)'; c.font = '900 ' + Math.round(W * .2) + 'px system-ui'; c.fillText(String(o.cb), W / 2, H * .25 + 6); }
+  c.fillStyle = 'hsl(' + hue + ',85%,68%)'; c.shadowColor = 'hsl(' + hue + ',90%,60%)'; c.shadowBlur = 8; c.fillRect(0, jy, W, 2); c.shadowBlur = 0;
 }

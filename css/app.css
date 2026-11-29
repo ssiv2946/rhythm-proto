@@ -625,3 +625,58 @@ body.padmode #pauseBtn{top:calc(12px + env(safe-area-inset-top))}
 .mp-give{font:inherit;font-size:10px;font-weight:800;padding:3px 9px;border-radius:99px;border:1px solid rgba(255,255,255,.25);background:transparent;color:inherit;opacity:.75;cursor:pointer}
 .mp-give:hover{opacity:1;border-color:var(--a2)}
 .mp-give.arm{background:var(--a2);color:#000;border-color:var(--a2);opacity:1}
+
+/* ===== 멀티 UI 개편 (DJMAX 오픈매치 느낌) ===== */
+/* 방 목록 */
+.mp-rooms{max-width:560px}
+.mp-rm{position:relative;overflow:hidden;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;padding:10px 14px 10px 18px;border-radius:8px;background:linear-gradient(90deg,hsl(var(--rh,210) 55% 22% / .55),rgba(8,12,20,.7) 55%);border:1px solid hsl(var(--rh,210) 60% 55% / .35);transition:transform .15s,border-color .15s}
+.mp-rm:hover:not(:disabled){transform:translateX(3px);background:linear-gradient(90deg,hsl(var(--rh,210) 60% 28% / .7),rgba(10,15,25,.75) 55%);border-color:hsl(var(--rh,210) 80% 65%)}
+.mp-rm .rm-bar{position:absolute;left:0;top:0;bottom:0;width:5px;background:linear-gradient(180deg,hsl(var(--rh,210) 90% 62%),hsl(calc(var(--rh,210) + 40) 85% 48%))}
+.mp-rm .jk{width:56px;height:56px;border-radius:8px}
+.rm-t{display:flex;align-items:center;gap:8px;min-width:0}.rm-t b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rm-bd{flex:none;font-style:normal;font:900 9.5px system-ui;letter-spacing:.08em;padding:3px 8px;border-radius:4px;background:#2ecf7a;color:#03210f}
+.mp-rm.play .rm-bd{background:#ffb02e;color:#2a1700}.mp-rm.full .rm-bd{background:#e5484d;color:#fff}
+.mp-rm.play,.mp-rm.full{opacity:.82}
+.rm-s{align-items:flex-end;gap:3px}
+.rm-pips{display:flex;gap:3px}.rm-pips i{width:14px;height:6px;border-radius:2px;background:rgba(255,255,255,.16)}.rm-pips i.on{background:hsl(var(--rh,210) 90% 64%);box-shadow:0 0 6px hsl(var(--rh,210) 90% 60% / .6)}
+.rm-n{font:900 15px system-ui;font-variant-numeric:tabular-nums;line-height:1}.rm-s small{font-size:10px;opacity:.55;letter-spacing:.06em}
+/* 방 안 로비: 플레이어 패널 4칸 */
+.mp-body{grid-template-columns:minmax(0,1fr)}
+.mp-players,.mp-side{grid-column:1/-1}
+.mp-side{width:100%;max-width:860px;justify-self:center}
+.mp-players h3 b{margin-left:6px;color:#fff;letter-spacing:.06em}
+.mp-plg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.mp-pl{position:relative;flex-direction:column;justify-content:flex-start;align-items:center;text-align:center;gap:6px;margin:0;padding:22px 10px 14px;min-height:176px;border-radius:12px;background:linear-gradient(180deg,hsl(var(--ph,200) 55% 20% / .8),rgba(6,10,16,.62) 70%);border:1px solid hsl(var(--ph,200) 60% 55% / .4);box-shadow:inset 0 3px 0 hsl(var(--ph,200) 85% 62%)}
+.mp-pl.me{border-color:#fff;box-shadow:inset 0 3px 0 hsl(var(--ph,200) 85% 62%),0 0 0 1px rgba(255,255,255,.35)}
+.mp-pl .pl-no{position:absolute;left:10px;top:9px;font:900 10px system-ui;letter-spacing:.1em;opacity:.55}
+.mp-pl .crown{position:absolute;right:8px;top:7px;display:inline-flex;align-items:center;gap:4px;padding:2px 8px 2px 6px;border-radius:99px;background:linear-gradient(135deg,#ffe066,#ffb02e);color:#2a1700;font:900 10px system-ui}
+.mp-pl .av{width:58px;height:58px;font-size:24px;box-shadow:0 0 0 3px hsl(var(--ph,200) 80% 60% / .35)}
+.pl-nm{font-size:15px;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-ch{font-size:11px;opacity:.7;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp-pl .st{align-items:center;margin-top:auto;gap:6px}
+.mp-pl .st em{font-size:11px;padding:4px 16px;letter-spacing:.08em}
+.mp-pl.rdy{background:linear-gradient(180deg,hsl(150 55% 20% / .8),rgba(6,10,16,.62) 70%)}
+.mp-pl.empty{border:1px dashed rgba(255,255,255,.22);box-shadow:none;background:rgba(255,255,255,.03);justify-content:center;opacity:.6}
+.mp-pl.empty .av{background:transparent;border:1px dashed rgba(255,255,255,.35);color:rgba(255,255,255,.5);box-shadow:none}
+@media (max-width:760px){.mp-plg{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mp-pl{min-height:150px;padding-top:24px}}
+/* 플레이 중 상대 패널 */
+.mo{border-radius:10px;border-color:hsl(var(--ph,200) 60% 55% / .5);background:linear-gradient(180deg,rgba(6,10,16,.78),hsl(var(--ph,200) 50% 14% / .8));box-shadow:inset 0 2px 0 hsl(var(--ph,200) 85% 62%),0 4px 14px rgba(0,0,0,.35)}
+.mo-h i{display:grid;place-items:center;min-width:17px;height:17px;border-radius:4px;background:hsl(var(--ph,200) 75% 48%);color:#fff;font-size:11px}
+.mo-h b{font-size:12.5px}.mo-h span{font-size:13px;color:#fff}
+.mo-cv{border-radius:6px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.mo-f{position:relative;height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;font-size:0;letter-spacing:0}
+.mo-f::before{content:'';position:absolute;left:0;top:0;bottom:0;width:var(--pg,0%);background:linear-gradient(90deg,hsl(var(--ph,200) 85% 58%),hsl(calc(var(--ph,200) + 40) 90% 68%));transition:width .4s}
+.mo.dn .mo-f{height:auto;background:none;font-size:11px;padding:1px 0}.mo.dn .mo-f::before{display:none}
+.mo.txt .mo-f{height:auto;background:none;font-size:20px;padding:6px 0}.mo.txt .mo-f::before{display:none}
+/* 멀티 결과 */
+.mr-win{display:flex;flex-direction:column;align-items:center;gap:2px;margin:-4px 0 2px}
+.mr-win .ic svg{width:34px;height:34px;color:#ffe066;filter:drop-shadow(0 0 12px rgba(255,200,60,.8))}
+.mr-win small{font-size:11px;letter-spacing:.4em;color:#ffe066;font-weight:900}
+.mr-win b{font-size:clamp(22px,5vw,30px);font-weight:900;background:linear-gradient(180deg,#fff,#ffd75e);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mr-tag{display:inline-block;font-style:normal;font:900 9px system-ui;letter-spacing:.06em;padding:2px 7px;border-radius:4px;margin-left:6px;vertical-align:middle}
+.mr-tag.pf{background:linear-gradient(135deg,#ffe066,#ffb02e);color:#2a1700}.mr-tag.fc{background:#7fd6ff;color:#04202c}
+.mr-pod .mr-tag{margin:2px 0 0}
+.mr-pod.p1{background:linear-gradient(180deg,rgba(255,224,102,.2),rgba(255,255,255,.04))}
+.mr-list .mr-row:first-child .rk{color:#ffe066;text-shadow:0 0 12px rgba(255,200,60,.6)}
+.mp-pl .st em.rd{background:#46d68a!important;color:#04210f!important}
+.mp-pl{min-height:158px}
