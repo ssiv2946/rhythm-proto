@@ -83,7 +83,7 @@ async function mpEnter(code) {
   try { history.replaceState(null, '', location.pathname + '?room=' + code); } catch (e) {}
   mpListenLive();
 }
-function mpCleanup() { if (typeof mpStopLive === 'function') mpStopLive(); MP.unsub.forEach(u => { try { u(); } catch (e) {} }); MP.unsub = []; clearInterval(MP.hb); MP.code = ''; MP.room = null; MP.players = []; MP.pick = false; try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+function mpCleanup() { if (typeof rtcCloseAll === 'function') rtcCloseAll(); if (typeof mpStopLive === 'function') mpStopLive(); MP.unsub.forEach(u => { try { u(); } catch (e) {} }); MP.unsub = []; clearInterval(MP.hb); MP.code = ''; MP.room = null; MP.players = []; MP.pick = false; try { history.replaceState(null, '', location.pathname); } catch (e) {} }
 async function mpLeave() {
   const code = MP.code, uid = CLOUD.user && CLOUD.user.uid; if (!code) return;
   const others = MP.players.filter(p => p.uid !== uid && mpActive(p));
@@ -96,6 +96,7 @@ window.addEventListener('pagehide', () => { if (MP.code && CLOUD.user) { try { c
 /* 서버 상태가 바뀔 때마다: 방장 승계 · 곡 변경 시 내 상태 초기화 · 내 난이도 자동 선택 */
 function mpSync() {
   if (!MP.code || !MP.room || !CLOUD.user) return mpRender();
+  if (typeof rtcSync === 'function') rtcSync();
   const { fs } = fb(), uid = CLOUD.user.uid, me = mpMe();
   if (me && mpHostUid() === uid && MP.room.hostUid !== uid) fs.updateDoc(rdoc(MP.code), { hostUid: uid, hostName: myName(), updatedAt: Date.now() }).catch(() => {});
   const sk = MP.room.song ? MP.room.song.key : '';

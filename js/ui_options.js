@@ -147,6 +147,7 @@ const ROWS = [
   { id: 'mpOppScale', main: 'multi', sub: 'panel', t: '상대 패널 크기', d: '상대 레인판 한 개의 크기입니다.', type: 'slider', key: 'mpOppScale', min: 60, max: 160, step: 10, fmt: v => v + '%' },
   { id: 'mpOppAlpha', main: 'multi', sub: 'panel', t: '상대 패널 투명도', d: '낮출수록 배경이 비쳐 보여 내 노트에 덜 방해돼요.', type: 'slider', key: 'mpOppAlpha', min: 30, max: 100, step: 5, fmt: v => v + '%' },
   { id: 'mpOppNotes', main: 'multi', sub: 'panel', t: '상대 노트 표시', d: '노트까지: 상대 차트의 노트가 내려오고 친 노트는 판정 색으로 터져요. 판정만: 점수·콤보·판정 글자만 보여요.', type: 'seg', key: 'mpOppNotes', opts: [[true, '노트까지'], [false, '판정만']] },
+  { id: 'mpRtc', main: 'multi', sub: 'net', t: '직접 연결 (WebRTC)', d: '점수·판정을 친구 기기와 바로 주고받아 더 빠르고 서버 사용량도 줄어요. 학교 같은 막힌 네트워크에서는 자동으로 서버 경유로 돌아가요. 끄면 항상 서버만 써요.', type: 'seg', key: 'mpRtc', opts: [[true, '켬 (권장)'], [false, '끔']] },
   { id: 'autoFsGp', main: 'visual', sub: 'screen', t: '게임 시작 시 자동 전체화면', d: '곡을 시작하거나 SINGLE을 누를 때 자동으로 전체화면으로 들어갑니다. 끄면 직접 전환할 때만 바뀌어요.', type: 'seg', key: 'autoFs', opts: [[false, '끔'], [true, '켬']] },
   { id: 'gearSkin', main: 'visual', sub: 'skin', t: '기어 스킨', d: '레인판 틀(기둥·네온 줄·키 패드·판정선) 모양입니다. DJMAX 화면 스타일에서 가장 크게 바뀌어요.\n←→ 이전/다음 스킨', type: 'skinpick', kind: 'gear', key: 'gearSkin', tall: true },
   { id: 'noteSkin', main: 'visual', sub: 'skin', t: '노트 스킨', d: '노트 모양과 색입니다. 레인 색상(흰/파랑) 배치는 그대로 따라가요.\n←→ 이전/다음 스킨', type: 'skinpick', kind: 'note', key: 'noteSkin', tall: true },
@@ -359,7 +360,7 @@ const MAINS = [
   { id: 'visual', f: 'F2', t: 'VISUAL', subs: [['quick', 'QUICK ACCESS', '빠른 접근'], ['screen', 'SCREEN', '화면'], ['skin', 'SKIN', '스킨'], ['panel', 'PANEL', '패널'], ['indicator', 'INDICATOR', '인디케이터'], ['lane', 'LANE', '레인']] },
   { id: 'sound', f: 'F3', t: 'SOUND', subs: [['quick', 'QUICK ACCESS', '빠른 접근'], ['volume', 'VOLUME', '볼륨']] },
   { id: 'input', f: 'F4', t: 'INPUT', subs: [['k4', '4 KEYS', '4키 배치'], ['k5', '5 KEYS', '5키 배치'], ['k6', '6 KEYS', '6키 배치'], ['k7', '7 KEYS', '7키 배치'], ['k8', '8 KEYS', '8키 배치'], ['fn', 'FUNCTION KEYS', '기능키'], ['delay', 'INPUT DELAY', '입력 지연']] },
-  { id: 'multi', f: 'F5', t: 'MULTIPLAYER', subs: [['view', 'RANKING', '순위표'], ['panel', 'OPPONENT', '상대 패널']] },
+  { id: 'multi', f: 'F5', t: 'MULTIPLAYER', subs: [['view', 'RANKING', '순위표'], ['panel', 'OPPONENT', '상대 패널'], ['net', 'NETWORK', '연결']] },
   { id: 'preset', f: 'F6', t: 'PRESET', subs: [['slots', 'SLOTS', '프리셋 슬롯']] },
   { id: 'live', f: 'F7', t: 'LIVE CTRL', off: true }
 ];

@@ -23,7 +23,13 @@ function mpRt() {
 const liveRef = (rt, uid) => rt.ref(rt.db, 'live/' + MP.code + (uid ? '/' + uid : ''));
 async function mpListenLive() {
   if (MP.liveUnsub) return;
-  try { const rt = await mpRt(); if (!MP.code || MP.liveUnsub) return; MP.liveUnsub = rt.onValue(liveRef(rt), s => { MP.live = s.val() || {}; mpLiveChanged(); }); } catch (e) { MP.rtErr = e.message || String(e); mpRender(); }
+  try { const rt = await mpRt(); if (!MP.code || MP.liveUnsub) return; MP.liveUnsub = rt.onValue(liveRef(rt), s => { const v = s.val() || {}; for (const u in v) mpLiveIn(u, v[u], true); mpLiveChanged(); }); } catch (e) { MP.rtErr = e.message || String(e); mpRender(); }
+}
+/* 서버(RTDB)와 직접 연결(WebRTC) 양쪽에서 들어오는 실시간 기록을 하나로 합침 — 더 새 것만 채택 */
+function mpLiveIn(uid, r, quiet) {
+  if (!r || typeof r !== 'object') return; const c = MP.live[uid];
+  if (c && (c.rd > r.rd || (c.rd === r.rd && (c.ts || 0) > (r.ts || 0)))) return;
+  MP.live[uid] = r; if (!quiet) mpLiveChanged();
 }
 function mpStopLive() { if (MP.liveUnsub) { try { MP.liveUnsub(); } catch (e) {} } MP.liveUnsub = null; MP.live = {}; clearInterval(MP.tick); MP.round = undefined; MP.phase = 'room'; }
 /* 내 실시간 점수 지우기 (방 나갈 때) + 연결이 끊기면 서버가 알아서 지우도록 예약 */
@@ -58,7 +64,8 @@ async function mpBeginRound(c) {
   const rt = await mpRt(), cr = MP.curRound, uid = CLOUD.user.uid;
   MP.phase = 'play'; MP.lastSig = ''; MP.lastPush = 0; MP.pick = false;
   fb().fs.updateDoc(pdoc(MP.code, uid), { ready: false }).catch(() => {});      // 결과 화면에 머무는 사람이 다음 라운드에 끌려 들어가지 않게
-  rt.set(liveRef(rt, uid), { sc: 0, cb: 0, mc: 0, pg: 0, dn: 0, nm: myName(), lb: chartLabel(c), rd: cr.n, rn: S.random || 'none', ev: '', ts: mpNow() }).catch(() => {});
+  const rec0 = { sc: 0, cb: 0, mc: 0, pg: 0, dn: 0, nm: myName(), lb: chartLabel(c), rd: cr.n, rn: S.random || 'none', ev: '', ts: mpNow() };
+  rt.set(liveRef(rt, uid), rec0).catch(() => {}); rtcBroadcast(rec0);
   mpArmDisconnect(rt, uid);
   show('#mp', false); show('#home', false); show('#select', false);
   startSong(c, { mp: { startAt: cr.startAt, round: cr.n, code: MP.code } });
@@ -66,6 +73,7 @@ async function mpBeginRound(c) {
 function mpGameStarted() { clearInterval(MP.tick); mpHudShow(true); MP.tick = setInterval(mpHudTick, 200); mpHudTick(); }
 
 /* ---------- 플레이 중 ---------- */
+const MP_OPP_DELAY_P2P = 380;   // 직접 연결일 때는 지연이 짧아서 더 바짝 따라가도 됨
 const MP_OPP_DELAY = 900;      // 상대 패널은 이만큼(ms) 늦춰 보여줘서, 상대 판정 데이터가 도착한 뒤에 노트가 판정선을 지나게 함
 function mpEvents(g, t) {          // 최근 4초 안에 처리된 내 노트를 "시간.레인.판정" 문자열로 (받는 쪽은 같은 노트에 덮어쓰기만 하므로 중복·유실에 안전)
   if (!g.mpN) { g.mpN = g.notes.slice().sort((a, b) => a.t - b.t); g.mpI = 0; }
@@ -79,12 +87,14 @@ function mpEvents(g, t) {          // 최근 4초 안에 처리된 내 노트를
   return out.join(',');
 }
 function mpPush(g, ts) {
-  const now = performance.now(); if (now - MP.lastPush < 500 || !MP.rt) return;
+  const now = performance.now(), direct = rtcAllOpen();
+  if (now - MP.lastPush < (direct ? 120 : 500) || !MP.rt) return;     // 직접 연결이면 빠르게(0.12초), 서버 경유면 0.5초마다
   const sc = g.total ? Math.round(g.sumPct / g.total * 10000) : 0, pg = g.total ? Math.round(g.done / g.total * 100) : 0;
   const ev = g.paused ? '' : mpEvents(g, nowT()), sig = sc + '|' + g.combo + '|' + pg + '|' + ev;
   MP.lastPush = now; if (sig === MP.lastSig) return; MP.lastSig = sig;
-  const uid = CLOUD.user.uid;
-  MP.rt.set(liveRef(MP.rt, uid), { sc, cb: g.combo, mc: g.maxCombo, pg, dn: 0, nm: myName(), lb: chartLabel(g.chart), rd: g.mp.round, rn: S.random || 'none', ev, ts: mpNow() }).catch(() => {});
+  const rec = { sc, cb: g.combo, mc: g.maxCombo, pg, dn: 0, nm: myName(), lb: chartLabel(g.chart), rd: g.mp.round, rn: S.random || 'none', ev, ts: mpNow() };
+  rtcBroadcast(rec);                                                   // 열려 있는 직접 연결로는 항상 전송
+  if (!direct) MP.rt.set(liveRef(MP.rt, CLOUD.user.uid), rec).catch(() => {});   // 전원과 직접 연결이 아니면 서버(RTDB)로도
 }
 function mpEscape() {
   const t = performance.now();
@@ -94,7 +104,8 @@ function mpEscape() {
 function mpOnFinish(res, g, forfeit) {
   clearInterval(MP.tick); mpHudShow(false);
   const uid = CLOUD.user.uid;
-  mpRt().then(rt => rt.set(liveRef(rt, uid), { sc: res.score, cb: 0, mc: res.maxCombo, pg: 100, dn: 1, ff: forfeit ? 1 : 0, rate: Math.round(res.rate * 100) / 100, gr: res.grade, pf: res.perfect ? 1 : 0, fc: res.full ? 1 : 0, nm: myName(), lb: chartLabel(g.chart), rd: g.mp.round, ts: mpNow() })).catch(() => {});
+  const recF = { sc: res.score, cb: 0, mc: res.maxCombo, pg: 100, dn: 1, ff: forfeit ? 1 : 0, rate: Math.round(res.rate * 100) / 100, gr: res.grade, pf: res.perfect ? 1 : 0, fc: res.full ? 1 : 0, nm: myName(), lb: chartLabel(g.chart), rd: g.mp.round, ts: mpNow() };
+  rtcBroadcast(recF); mpRt().then(rt => rt.set(liveRef(rt, uid), recF)).catch(() => {});   // 결과는 서버에도 반드시 남김
   MP.phase = 'result'; show('#mp'); mpRender();
 }
 function mpBackToRoom() { MP.phase = 'room'; mpRender(); }
@@ -114,6 +125,7 @@ function mpHudRender() {
     h('i', null, i + 1),
     h('div', { class: 'mh-nm' }, h('b', null, r.name), h('small', null, r.dn ? (r.ff ? '포기' : '완주') : (r.cb > 1 ? r.cb + ' COMBO' : r.pg + '%'))),
     h('span', null, fmtScore(r.sc)), h('s', { style: 'width:' + r.pg + '%' }))));
+  if (rows.length > 1) { const [o, n] = rtcCount(); el.append(h('div', { class: 'mh-net' + (o === n ? ' ok' : '') }, o === n ? '● 직접 연결' : '○ 서버 경유' + (n ? ' (' + o + '/' + n + ')' : ''))); }
 }
 function mpHudTick() {
   const g = G; if (!g || !g.mp) return clearInterval(MP.tick);
@@ -199,7 +211,7 @@ function mpOppTexts(rows) {
 function mpOppLoop() {
   if (!MP.oppRun) return; MP.oppRaf = requestAnimationFrame(mpOppLoop);
   const now = performance.now(); if (now - MP.oppT < 33 || !G || !G.mp || G.paused || !S.mpOppNotes) return; MP.oppT = now;
-  const t = (AC.currentTime - G.t0) * 1000 - MP_OPP_DELAY;
+  const t = (AC.currentTime - G.t0) * 1000 - (rtcAllOpen() ? MP_OPP_DELAY_P2P : MP_OPP_DELAY);
   for (const uid in MP.opp) mpOppDraw(MP.opp[uid], t);
 }
 function mpOppDraw(o, t) {

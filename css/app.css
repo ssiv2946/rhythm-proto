@@ -568,3 +568,4 @@ body.padmode #pauseBtn{top:calc(12px + env(safe-area-inset-top))}
 .mo-cv{display:block;border-radius:8px}
 .mo-f{text-align:center;font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--t1)}
 .mo.txt .mo-f{font-size:20px;padding:6px 0}
+.mh-net{font-size:10.5px;letter-spacing:.04em;opacity:.7;padding:0 4px}.mh-net.ok{color:#7ee2a8;opacity:.9}
