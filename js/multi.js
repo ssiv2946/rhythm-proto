@@ -2,8 +2,8 @@
 /* ===== 멀티플레이 1단계: 방 만들기 · 입장 · 곡 보유 확인 · 난이도 선택 · 레디 =====
    곡 파일은 절대 올리지 않아요. 방에는 곡 이름과 '음원 지문(해시)' 목록만 올라가고,
    같은 곡인지는 음원 해시로 비교해서 난이도·키 수가 달라도 같은 곡이면 함께 할 수 있어요. */
-const MP = { code: '', room: null, players: [], unsub: [], hb: 0, lib: null, libP: null, pick: false, prevSong: undefined, pending: '', joining: false };
-const MP_MAX = 4, MP_STALE = 50000;
+const MP = { code: '', room: null, players: [], unsub: [], hb: 0, lib: null, libP: null, pick: false, prevSong: undefined, lastBeat: 0, pending: '', joining: false };
+const MP_MAX = 4, MP_STALE = 240000, MP_BEAT = 90000, MP_TTL = 6 * 3600 * 1000;   // 하트비트 90초(비용 절감), 4분 넘게 소식 없으면 이탈로 간주
 try { MP.pending = (new URLSearchParams(location.search).get('room') || '').replace(/\D/g, '').slice(0, 4); } catch (e) {}
 
 /* ---------- 곡 지문 ---------- */
@@ -40,6 +40,7 @@ function mpHostUid() {
 const mpIsHost = () => !!CLOUD.user && mpHostUid() === CLOUD.user.uid;
 const mpHas = (p, key) => !!key && (p.keys || []).includes(key);
 const fb = () => CLOUD.fb, rdoc = code => fb().fs.doc(fb().db, 'rooms', code), pdoc = (code, uid) => fb().fs.doc(fb().db, 'rooms', code, 'players', uid);
+const expireAt = () => fb().fs.Timestamp ? fb().fs.Timestamp.fromMillis(Date.now() + MP_TTL) : Date.now() + MP_TTL;   // Firestore TTL 정책용(찌꺼기 방 자동 삭제)
 const myName = () => (CLOUD.user.displayName || CLOUD.user.email || '플레이어').slice(0, 14);
 const mpLink = () => location.origin + location.pathname + '?room=' + MP.code;
 
@@ -50,7 +51,7 @@ async function mpCreate() {
     await mpEnsureLib(); const { fs } = fb(); let code = '';
     for (let t = 0; t < 10 && !code; t++) { const c = String(Math.floor(1000 + Math.random() * 9000)); if (!(await fs.getDoc(rdoc(c))).exists()) code = c; }
     if (!code) throw new Error('빈 방 번호를 찾지 못했어요');
-    await fs.setDoc(rdoc(code), { hostUid: CLOUD.user.uid, hostName: myName(), createdAt: Date.now(), updatedAt: Date.now(), state: 'lobby', song: null });
+    await fs.setDoc(rdoc(code), { hostUid: CLOUD.user.uid, hostName: myName(), createdAt: Date.now(), updatedAt: Date.now(), expireAt: expireAt(), state: 'lobby', song: null });
     await mpEnter(code);
   } catch (e) { toast('방을 만들지 못했어요 (' + (e.code || e.message || e) + ')'); }
   MP.joining = false; mpRender();
@@ -71,14 +72,14 @@ async function mpJoin(code) {
 }
 async function mpEnter(code) {
   const { fs } = fb(), uid = CLOUD.user.uid;
-  await fs.setDoc(pdoc(code, uid), { uid, name: myName(), joinedAt: Date.now(), lastSeen: Date.now(), ready: false, chartId: '', chartLabel: '', keys: MP.lib.map(x => x.key) });
+  await fs.setDoc(pdoc(code, uid), { uid, name: myName(), joinedAt: Date.now(), lastSeen: Date.now(), ready: false, chartId: '', chartLabel: '', expireAt: expireAt(), keys: MP.lib.map(x => x.key) });
   MP.code = code; MP.room = null; MP.players = []; MP.prevSong = undefined; MP.pick = false;
   MP.unsub = [
     fs.onSnapshot(rdoc(code), s => { if (MP.code !== code) return; if (!s.exists()) { mpCleanup(); toast('방이 닫혔어요'); mpRender(); return; } MP.room = s.data(); mpSync(); }),
     fs.onSnapshot(fs.collection(fb().db, 'rooms', code, 'players'), s => { if (MP.code !== code) return; MP.players = s.docs.map(d => d.data()).sort((a, b) => a.joinedAt - b.joinedAt); mpSync(); })
   ];
   clearInterval(MP.hb);
-  MP.hb = setInterval(() => { if (!MP.code) return; fs.updateDoc(pdoc(MP.code, uid), { lastSeen: Date.now() }).catch(() => {}); if (mpIsHost()) fs.updateDoc(rdoc(MP.code), { updatedAt: Date.now() }).catch(() => {}); }, 15000);
+  MP.hb = setInterval(() => { if (!MP.code) return; if (document.hidden && Date.now() - MP.lastBeat < MP_BEAT * 2) return; MP.lastBeat = Date.now(); fs.updateDoc(pdoc(MP.code, uid), { lastSeen: Date.now(), expireAt: expireAt() }).catch(() => {}); if (mpIsHost()) fs.updateDoc(rdoc(MP.code), { updatedAt: Date.now(), expireAt: expireAt() }).catch(() => {}); }, MP_BEAT);
   try { history.replaceState(null, '', location.pathname + '?room=' + code); } catch (e) {}
 }
 function mpCleanup() { MP.unsub.forEach(u => { try { u(); } catch (e) {} }); MP.unsub = []; clearInterval(MP.hb); MP.code = ''; MP.room = null; MP.players = []; MP.pick = false; try { history.replaceState(null, '', location.pathname); } catch (e) {} }
