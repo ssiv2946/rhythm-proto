@@ -108,6 +108,12 @@ function levelFields(version, meta) {
   return { level: m ? Math.max(1, Math.round(+m[1])) : 1, lvTxt: String(v), lvSort: m ? +m[1] : 0 };
 }
 
+const findFile = (files, target) => {
+  if (!target) return null;
+  const base = path.basename(target.replace(/\\/g, '/')).toLowerCase();
+  return files.find(x => x.toLowerCase() === base) || null;
+};
+
 const sets = []; let nCharts = 0; const warn = [];
 for (const d of fs.readdirSync(root, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort()) {
   const dir = path.join(root, d), files = fs.readdirSync(dir);
@@ -118,10 +124,9 @@ for (const d of fs.readdirSync(root, { withFileTypes: true }).filter(e => e.isDi
     const o = parseOsu(fs.readFileSync(path.join(dir, f), 'utf8'));
     if (o.mode !== 3 || o.keys < 1) { warn.push(`${d}/${f}: osu!mania 채보가 아니라 건너뜀`); continue; }
     const old = prev.get(d + '/' + f) || {};
-    let audio = o.audio;
-    if (!audio || !files.includes(audio)) audio = (old.audio && files.includes(old.audio)) ? old.audio : files.find(x => AUDIO.test(x)) || '';
+    const audio = findFile(files, o.audio) || findFile(files, old.audio) || files.find(x => AUDIO.test(x)) || '';
     if (!audio) { warn.push(`${d}/${f}: 오디오 파일을 찾지 못해 건너뜀`); continue; }
-    let bg = o.bg && files.includes(o.bg) ? o.bg : (old.bg && files.includes(old.bg) ? old.bg : files.find(x => IMG.test(x)) || null);
+    const bg = findFile(files, o.bg) || findFile(files, old.bg) || files.find(x => IMG.test(x)) || null;
     const c = { osu: f, audio, ...(bg ? { bg } : {}),
       title: (meta && meta.title) || o.title, artist: (meta && meta.artist) || o.artist, version: o.version,
       keys: o.keys, bpm: o.bpm, preview: o.preview, noteCount: o.noteCount };
