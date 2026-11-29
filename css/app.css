@@ -748,3 +748,5 @@ body.padmode #pauseBtn{top:calc(12px + env(safe-area-inset-top))}
 .mp-give:hover:not(:disabled){background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.45)}
 .mp-give.arm{background:var(--a2);color:#000;border-color:transparent}
 .mp-pvbtn{white-space:nowrap}
+
+.mo.narrow .mo-x small{display:none}.mo.narrow .mo-h b{font-size:12px}.mo.narrow .mo-x b{font-size:14px}

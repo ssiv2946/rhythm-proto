@@ -179,19 +179,31 @@ function mpOppWanted() { return S.mpOpp === 'on' || (S.mpOpp === 'auto' && inner
    자동: 순위표는 왼쪽 공간, 상대 패널은 반대쪽. 한쪽만 넓으면 그쪽에 순위표 아래로 이어 붙임. 둘 다 좁으면 null → 작은 패널(기존 방식) */
 function mpPlace() {
   const cr = MP.curRound, n = cr ? Math.max(1, cr.parts.length - 1) : 1, K = (G && G.K) || 4, L = calcLayout(Wd, Hd, K), gap = 10;
-  const free = { left: L.left - 8 - gap, right: Wd - (L.left + L.pw) - gap - 62 };      // 오른쪽은 점수·일시정지 버튼 자리를 비워 둠
+  const E = 8, free = { left: L.left - E - gap, right: Wd - (L.left + L.pw) - gap - E };      // 패널은 화면 좌우 끝에 붙이고, 내 레인판과 gap 만큼은 비워 둠
+  const pb = $('#pauseBtn'), pr = pb && pb.offsetParent !== null ? pb.getBoundingClientRect() : null, tops = { left: 48, right: pr && pr.bottom > 60 ? Math.round(pr.bottom + 8) : 72 };   // 오른쪽은 점수·일시정지 버튼 아래부터
   const ok = sd => free[sd] >= 120, oth = sd => sd === 'left' ? 'right' : 'left', zoom = (S.mpRankScale || 100) / 100;
   const pick = (v, d) => { let sd = v === 'left' || v === 'right' ? v : d; if (!ok(sd)) sd = ok(oth(sd)) ? oth(sd) : null; return sd; };
   const hs = S.mpRank ? pick(S.mpRankPos, ok('left') ? 'left' : 'right') : null;
   const os = pick(S.mpOppPos, hs && ok(oth(hs)) ? oth(hs) : (hs || (ok('right') ? 'right' : 'left')));
   const hud = $('#mpHud'), hudH = ((hud && hud.offsetHeight) || (n + 1) * 57 + 24) * zoom;
   const place = { L, gap, free, hud: null, opp: null };
-  if (hs) { const w = Math.min(250 * zoom, free[hs]) / zoom; place.hud = { side: hs, w, top: hs === 'right' ? 72 : 48, x: hs === 'right' ? L.left + L.pw + gap : L.left - gap - w * zoom, h: hudH }; }
+  if (hs) { const w = Math.min(250 * zoom, free[hs]) / zoom; place.hud = { side: hs, w, top: tops[hs], x: hs === 'right' ? Wd - E - w * zoom : E, h: hudH }; }
   if (os && S.mpOppNotes && Hd >= 340) {
-    const stacked = place.hud && place.hud.side === os, top = (os === 'right' ? 72 : 52) + (stacked ? place.hud.h + 8 : 0), areaH = Hd - top - 14, w = free[os];
-    const cols = n === 1 ? 1 : (w >= 2 * 120 + gap ? 2 : 1), rows = Math.ceil(n / cols), maxW = 250 * (S.mpOppScale || 100) / 100;
-    const cw = Math.floor(Math.min(maxW, (w - gap * (cols - 1)) / cols)), ch = Math.floor(Math.min(640, (areaH - gap * (rows - 1)) / rows));
-    if (cw >= 110 && ch - 92 >= 80) { const bw = cols * cw + gap * (cols - 1); place.opp = { side: os, x: Math.max(4, os === 'right' ? L.left + L.pw + gap : L.left - gap - bw), top, cols, cw, ch, gap, cvW: cw - 16, cvH: ch - 92 }; }
+    const fit = (w, top) => {
+      const areaH = Hd - top - 14, maxW = 250 * (S.mpOppScale || 100) / 100;
+      const mk = cols => { const rows = Math.ceil(n / cols), cw = Math.floor(Math.min(maxW, (w - gap * (cols - 1)) / cols)), ch = Math.floor(Math.min(640, (areaH - gap * (rows - 1)) / rows)); return { cols, cw, ch, gap, top, cvW: cw - 16, cvH: ch - 92, bw: cols * cw + gap * (cols - 1) }; };
+      let r = mk(1);                                       // 넓은 세로 패널을 먼저, 높이가 모자랄 때만 2열
+      if (n > 1 && r.cvH < 130 && w >= 2 * 150 + gap) { const r2 = mk(2); if (r2.cvH > r.cvH) r = r2; }
+      return r.cw >= 110 && r.cvH >= 80 ? r : null;
+    };
+    const stacked = place.hud && place.hud.side === os, base = tops[os] + (os === 'left' ? 4 : 0);
+    let f = fit(free[os], base + (stacked ? place.hud.h + 8 : 0)), x = null;
+    if (f) x = os === 'right' ? Wd - E - f.bw : E;
+    else if (stacked) {      // 순위표 아래에 안 들어가면 순위표 옆(레인판 쪽)으로 나란히
+      const hw = place.hud.w * zoom + gap; f = fit(free[os] - hw, base);
+      if (f) x = os === 'right' ? Wd - E - hw - f.bw : E + hw;
+    }
+    if (f) place.opp = Object.assign({ side: os, x }, f);
   }
   return place;
 }
@@ -221,7 +233,7 @@ function mpOppStart(keep) {
     const ol = old && old[uid]; if (ol) Object.assign(o, { ev: ol.ev, chart: ol.chart, notes: ol.notes, label: ol.label, rn: ol.rn, K: ol.K, cb: ol.cb, d: ol.d });
     o.cv = h('canvas', { class: 'mo-cv' }); o.cv.width = W * dpr; o.cv.height = H * dpr; o.cv.style.width = W + 'px'; o.cv.style.height = H + 'px'; o.cx = o.cv.getContext('2d');
     o.nm = h('b'); o.rk = h('i'); o.sc = h('span'); o.ft = h('div', { class: 'mo-f' }); o.tg = h('em'); o.ss = h('b'); o.df = h('u'); o.sx = h('div', { class: 'mo-x' }, o.tg, h('small', null, 'SCORE'), o.ss, o.df);
-    o.el = h('div', { class: 'mo' + (S.mpOppNotes ? '' : ' txt') + (big ? ' big' : ''), style: 'width:' + (W + 16) + 'px;--ph:' + o.hue }, h('div', { class: 'mo-h' }, o.rk, o.nm, o.sc), S.mpOppNotes ? o.cv : null, o.ft, S.mpOppNotes ? o.sx : null);
+    o.el = h('div', { class: 'mo' + (S.mpOppNotes ? '' : ' txt') + (big ? ' big' : '') + (W < 150 ? ' narrow' : ''), style: 'width:' + (W + 16) + 'px;--ph:' + o.hue }, h('div', { class: 'mo-h' }, o.rk, o.nm, o.sc), S.mpOppNotes ? o.cv : null, o.ft, S.mpOppNotes ? o.sx : null);
     box.append(o.el);
   });
   MP.oppRun = true; MP.oppT = 0; mpOppLoop();
