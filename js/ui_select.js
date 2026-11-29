@@ -356,22 +356,30 @@ function renderRecords() {
   const list = recordList(), plays = list.reduce((s, r) => s + (r.plays || 1), 0), avg = list.length ? list.reduce((s, r) => s + (r.rate || 0), 0) / list.length : 0;
   const sCount = list.filter(r => r.grade === 'S').length, ap = list.filter(r => r.perfect).length;
   const who = CLOUD.user ? (CLOUD.user.displayName || CLOUD.user.email) : null;
-  const stat = (k, v) => h('div', { class: 'rs' }, h('small', null, k), h('b', null, v));
+  const stat = (k, v, ic, cls) => h('div', { class: 'rs' + (cls ? ' ' + cls : '') }, h('i', null, ic), h('b', null, v), h('small', null, k));
   const rows = h('div', { class: 'rlist' });
-  list.forEach(r => rows.append(h('div', { class: 'rrow' },
-    h('div', { class: 'rg2', style: { color: GRADE_COL[r.grade] || '#fff' } }, r.grade || '-'),
-    h('div', { class: 'rt' }, h('b', null, r.title), h('span', null, (r.keys || '?') + 'K · ' + (r.version || '') + (r.lvTxt ? ' · ' + r.lvTxt : r.level ? ' · Lv.' + r.level : ''))),
-    h('div', { class: 'rn' }, h('b', null, fmtScore(r.score || 0)), h('span', null, fmtRate(r.rate || 0) + ' · COMBO ' + (r.combo || 0) + (r.perfect ? ' · ALL 100%' : r.full ? ' · FC' : ''))),
-    h('div', { class: 'rp' }, h('span', null, (r.plays || 1) + '회'), h('small', null, fmtDate(r.at))))));
+  list.forEach(r => {
+    const col = GRADE_COL[r.grade] || '#fff', rate = clamp(r.rate || 0, 0, 100);
+    const lv = r.lvTxt || (r.level ? 'Lv.' + r.level : '');
+    rows.append(h('div', { class: 'rrow', style: '--gc:' + col },
+      h('div', { class: 'rg2' }, r.grade || '-'),
+      h('div', { class: 'rt' }, h('b', null, r.title),
+        h('div', { class: 'rch' }, h('em', null, (r.keys || '?') + 'K'), r.version ? h('em', { class: 'v' }, r.version) : null, lv ? h('em', { class: 'lv' }, lv) : null,
+          r.perfect ? h('em', { class: 'ap' }, 'ALL 100%') : r.full ? h('em', { class: 'fc' }, 'FULL COMBO') : null)),
+      h('div', { class: 'rn' }, h('b', null, fmtScore(r.score || 0)),
+        h('div', { class: 'rbar' }, h('i', { style: 'width:' + rate + '%' })),
+        h('span', null, fmtRate(r.rate || 0) + ' · COMBO ' + (r.combo || 0))),
+      h('div', { class: 'rp' }, h('b', null, (r.plays || 1) + '회'), h('small', null, fmtDate(r.at)))));
+  });
   if (!list.length) rows.append(h('div', { class: 'empty' }, '아직 기록이 없어요. 곡을 플레이해 보세요!'));
   const banner = CLOUD.on
-    ? (CLOUD.user ? h('div', { class: 'rbn ok' }, '☁ ' + who + ' 계정에 동기화 중이에요. 다른 기기에서도 같은 기록이 보여요.', h('button', { class: 'btn', onclick: cloudLogout }, '로그아웃'))
-      : h('div', { class: 'rbn' }, '지금은 이 기기에만 저장돼요. 로그인하면 기기를 바꿔도 기록이 이어져요.', h('button', { class: 'btn pri', onclick: cloudLogin }, 'Google 로그인')))
-    : h('div', { class: 'rbn' }, '이 기기에만 저장되는 기록이에요. (로그인 기능은 아직 설정되지 않았어요)');
+    ? (CLOUD.user ? h('div', { class: 'rbn ok' }, h('i', null, '☁'), h('span', null, h('b', null, who), ' 계정에 동기화 중 · 다른 기기에서도 같은 기록이 보여요'), h('button', { class: 'btn', onclick: cloudLogout }, '로그아웃'))
+      : h('div', { class: 'rbn' }, h('i', null, '☁'), h('span', null, '지금은 이 기기에만 저장돼요. 로그인하면 기기를 바꿔도 기록이 이어져요.'), h('button', { class: 'btn pri', onclick: cloudLogin }, 'Google 로그인')))
+    : h('div', { class: 'rbn' }, h('i', null, '▣'), h('span', null, '이 기기에만 저장되는 기록이에요.'));
   root.append(h('div', { class: 'opt-panel rec-panel' },
     h('header', { class: 'opt-head' }, h('div', { class: 'gp-title' }, h('span', { class: 'gi' }, '★'), '내 기록'), h('div', { style: { flex: 1 } }), h('button', { class: 'gp-exit', onclick: closeRecords }, h('kbd', null, 'ESC'), ' EXIT')),
     h('div', { class: 'opt-body' }, banner,
-      h('div', { class: 'rstats' }, stat('플레이한 곡', String(list.length)), stat('총 플레이', String(plays)), stat('평균 정확도', fmtRate(avg)), stat('S 랭크', String(sCount)), stat('ALL 100%', String(ap))),
+      h('div', { class: 'rstats' }, stat('플레이한 곡', String(list.length), '♪'), stat('총 플레이', String(plays), '▶'), stat('평균 정확도', fmtRate(avg), '◎'), stat('S 랭크', String(sCount), '★', 'gold'), stat('ALL 100%', String(ap), '✦', 'pink')),
       rows)));
 }
 window.addEventListener('keydown', e => { if (!G && isShown('#rec') && e.code === 'Escape') { e.preventDefault(); closeRecords(); } });
