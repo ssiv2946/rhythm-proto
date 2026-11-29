@@ -92,10 +92,11 @@ function mpPush(g, ts) {
   const sc = g.total ? Math.round(g.sumPct / g.total * 10000) : 0, pg = g.total ? Math.round(g.done / g.total * 100) : 0;
   const ev = g.paused ? '' : mpEvents(g, nowT()), sig = sc + '|' + g.combo + '|' + pg + '|' + ev;
   MP.lastPush = now; if (sig === MP.lastSig) return; MP.lastSig = sig;
+  const alone = !MP.curRound || !MP.curRound.parts.some(u => u !== CLOUD.user.uid);   // 같이 하는 사람이 없으면(멀티 방에서 혼자 플레이) 실시간 서버 전송은 필요 없음
   const rec = { sc, cb: g.combo, mc: g.maxCombo, pg, dn: 0, nm: myName(), lb: chartLabel(g.chart), rd: g.mp.round, rn: S.random || 'none', ev, sp: Math.round(nowT()), ts: mpNow() };
   mpLiveIn(CLOUD.user.uid, rec);                                       // 내 기록은 서버를 거치지 않고 바로 내 화면에 반영
   rtcBroadcast(rec);                                                   // 열려 있는 직접 연결로는 항상 전송
-  if (!direct) MP.rt.set(liveRef(MP.rt, CLOUD.user.uid), rec).catch(() => {});   // 전원과 직접 연결이 아니면 서버(RTDB)로도
+  if (!direct && !alone) MP.rt.set(liveRef(MP.rt, CLOUD.user.uid), rec).catch(() => {});   // 전원과 직접 연결이 아니면 서버(RTDB)로도
 }
 function mpEscape() {
   const t = performance.now();
