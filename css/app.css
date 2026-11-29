@@ -377,3 +377,27 @@ body.padmode #ovPause .pz-tip{display:none}@media (pointer:coarse){#ovPause .pz-
  .song-list::-webkit-scrollbar-thumb:hover,.gp-content::-webkit-scrollbar-thumb:hover,.opt-body::-webkit-scrollbar-thumb:hover,.sortbar::-webkit-scrollbar-thumb:hover{background:var(--a4)}
 }
 .meta p.glen{font-weight:700;opacity:.9;font-size:13px;letter-spacing:.04em}.meta p.glen:empty{display:none}
+
+/* ---------- 홈 화면 ---------- */
+#home{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(14px,4vh,34px);padding:calc(16px + env(safe-area-inset-top)) 20px calc(70px + env(safe-area-inset-bottom));background:radial-gradient(1200px 700px at 78% 20%,var(--g1) 0,transparent 60%),radial-gradient(900px 600px at 10% 90%,var(--g2) 0,transparent 60%),var(--d5);overflow:hidden}
+#home::before{content:"";position:absolute;inset:-20px;z-index:0;background:var(--bgimg) center/cover no-repeat;filter:blur(22px) brightness(.38) saturate(1.2);opacity:0;transition:opacity .6s;pointer-events:none}
+#home.hasbg::before{opacity:1}
+#home>*{position:relative;z-index:1}
+.hm-logo{text-align:center;display:flex;flex-direction:column;gap:6px}
+.hm-logo b{font-size:min(clamp(44px,11vh,92px),13vw);font-weight:900;letter-spacing:.28em;margin-right:-.28em;color:#fff;text-shadow:0 0 40px color-mix(in srgb,var(--a2) 60%,transparent)}
+.hm-logo span{font-size:clamp(11px,1.8vh,14px);letter-spacing:.5em;opacity:.65;margin-right:-.5em}
+.hm-menu{width:min(460px,100%);display:flex;flex-direction:column;gap:12px}
+.hm-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hm-btn{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:clamp(12px,2.4vh,18px) 20px;border-radius:14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);text-align:left;transition:transform .12s,background .12s}
+.hm-btn b{font-size:clamp(15px,2.6vh,20px);font-weight:800;letter-spacing:.06em}
+.hm-btn small{font-size:12px;opacity:.7}
+.hm-btn:hover{background:rgba(255,255,255,.14)}.hm-btn:active{transform:scale(.98)}
+.hm-btn.main{background:var(--a2);color:#000;border-color:transparent;padding:clamp(16px,3.4vh,26px) 22px}
+.hm-btn.main b{font-size:clamp(22px,4.4vh,32px);letter-spacing:.14em}.hm-btn.main small{opacity:.75}
+.hm-btn.main kbd{position:absolute;right:16px;top:50%;transform:translateY(-50%);background:rgba(0,0,0,.15);border-color:rgba(0,0,0,.25);color:#000}
+.hm-btn.off{opacity:.55}
+.hm-btn .soon{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-style:normal;font-size:11px;font-weight:700;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.18)}
+.hm-foot{position:absolute!important;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.hm-foot em{font-style:normal;font-size:11px;opacity:.6;margin-left:6px}
+@media (max-width:700px){.hm-foot .tb .lb{display:none}}
+@media (max-height:420px){#home{flex-direction:row;gap:28px;padding:10px 20px 54px}.hm-logo b{font-size:44px}.hm-menu{width:min(380px,55%)}.hm-btn.main{padding:12px 18px}}

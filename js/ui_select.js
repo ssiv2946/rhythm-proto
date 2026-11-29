@@ -100,7 +100,7 @@ function renderSelect() {
 
   /* 상단 바 */
   const top = h('header', { class: 'sel-top' },
-    h('div', { class: 'brand' }, h('b', null, 'MAXIA'), h('span', null, 'KEY RHYTHM')),
+    h('div', { class: 'brand', title: '홈으로', onclick: showHome, style: { cursor: 'pointer' } }, h('b', null, 'MAXIA'), h('span', null, 'KEY RHYTHM')),
     h('div', { class: 'top-btns' },
       h('div', { class: 'tgrp' },
         h('button', { class: 'tb', title: '채보 불러오기 (.osz)', onclick: () => $('#file').click() }, h('i', null, '＋'), h('span', { class: 'lb' }, '곡 추가')),
@@ -202,6 +202,7 @@ window.addEventListener('keydown', e => {
   else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') { e.preventDefault(); const ds = diffsOf(curGroup(), SEL.K); SEL.ci = clamp(SEL.ci + (e.code === 'ArrowRight' ? 1 : -1), 0, ds.length - 1); renderSelect(); }
   else if (e.code === 'Tab') { e.preventDefault(); const ks = groupKeys(curGroup()); SEL.K = ks[(ks.indexOf(SEL.K) + 1) % ks.length]; SEL.ci = 0; renderSelect(); }
   else if (e.code === 'Enter') { e.preventDefault(); startSelected(); }
+  else if (e.code === 'Escape') { e.preventDefault(); showHome(); }
 });
 
 /* ---------- 결과 화면 ---------- */
@@ -217,7 +218,7 @@ function onGameFinish(res) {
   renderResult(res, isNew, prev);
 }
 function onGameExit() { showSelect(); }
-function onGPClose() { if (isShown('#select')) renderSelect(); }
+function onGPClose() { if (isShown('#select')) renderSelect(); else if (isShown('#home')) renderHome(); }
 
 function renderResult(res, isNew, prev) {
   const ch = res.chart, root = $('#result'), col = GRADE_COL[res.grade];
@@ -315,7 +316,7 @@ async function importFiles(files) {
     }
   } catch (e) { toast('불러오기에 실패했어요: ' + (e && e.message ? e.message : e)); }
   show('#ovLoad', false); $('#ovLoad .box').textContent = '불러오는 중…';
-  if (added) { refreshGroups(firstGid); SEL.ci = 0; SEL.K = null; renderSelect(); toast(added + '개 채보를 불러왔어요' + (skipped ? ' (4~8키 외 ' + skipped + '개 제외)' : '')); }
+  if (added) { refreshGroups(firstGid); SEL.ci = 0; SEL.K = null; renderSelect(); if (isShown('#home')) renderHome(); toast(added + '개 채보를 불러왔어요' + (skipped ? ' (4~8키 외 ' + skipped + '개 제외)' : '')); }
   else toast('쓸 수 있는 채보를 찾지 못했어요 (.osz 또는 mania .osu + 음원)');
 }
 async function loadUserCharts() {
@@ -338,6 +339,7 @@ function accountBtn() {
   return h('button', { class: 'tb login on', title: '로그아웃', onclick: cloudLogout }, h('i', null, nm.slice(0, 1).toUpperCase()), h('span', { class: 'lb' }, nm.length > 10 ? nm.slice(0, 10) + '…' : nm));
 }
 function onAuthChanged() {
+  if (isShown('#home')) renderHome();
   if (isShown('#select')) renderSelect();
   if (isShown('#rec')) renderRecords();
 }

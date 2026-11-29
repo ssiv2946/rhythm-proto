@@ -10,7 +10,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required', '--no-sandbox'])
     for vp, (w, h) in {'pc': (1280, 720), 'phone': (390, 844), 'phone-land': (844, 390), 'tablet': (768, 1024)}.items():
         pg = b.new_page(viewport={'width': w, 'height': h}); pg.on('pageerror', lambda e: errs.append(str(e)))
-        pg.goto('file://' + str(ROOT / 'index.html')); pg.wait_for_selector('.song'); time.sleep(1)
+        pg.goto('file://' + str(ROOT / 'index.html')); pg.wait_for_selector('.hm-btn.main'); pg.click('.hm-btn.main'); pg.wait_for_selector('.song'); time.sleep(1)
         check(f'[{vp}] 곡 목록 표시', pg.evaluate('()=>SEL.groups.length>0'))
         check(f'[{vp}] 가로 넘침 없음', not pg.evaluate('()=>document.documentElement.scrollWidth>innerWidth'))
         for k in ['artist', 'level', 'recent', 'title']:
