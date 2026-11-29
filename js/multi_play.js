@@ -70,7 +70,7 @@ async function mpBeginRound(c) {
   show('#mp', false); show('#home', false); show('#select', false);
   startSong(c, { mp: { startAt: cr.startAt, round: cr.n, code: MP.code } });
 }
-function mpGameStarted() { clearInterval(MP.tick); mpHudShow(true); MP.tick = setInterval(mpHudTick, 200); mpHudTick(); }
+function mpGameStarted() { MP.hudMeasured = undefined; clearInterval(MP.tick); mpHudShow(true); MP.tick = setInterval(mpHudTick, 200); mpHudTick(); }
 
 /* ---------- 플레이 중 ---------- */
 const MP_OPP_DELAY_P2P = 380;   // 직접 연결일 때는 지연이 짧아서 더 바짝 따라가도 됨
@@ -134,6 +134,7 @@ function mpHudRender() {
   if (rows.length > 1) { const [o, n] = rtcCount(); el.append(h('div', { class: 'mh-net' + (o === n ? ' ok' : '') }, o === n ? '● 직접 연결' : '○ 서버 경유' + (n ? ' (' + o + '/' + n + ')' : ''))); }
 }
 function mpHudTick() {
+  if (MP.hudMeasured === undefined) MP.hudMeasured = setTimeout(() => { if (MP.oppRun && G && G.mp) { mpHudLayout(); mpOppStart(true); } }, 450);   // 순위표 실제 높이를 잰 뒤 상대 패널 위치를 한 번 더 맞춤
   const g = G; if (!g || !g.mp) return clearInterval(MP.tick);
   const left = (g.mp.startAt - mpNow()) / 1000, c = $('#mpCount');
   if (left > 0.05) { c.textContent = Math.ceil(left); c.classList.remove('hidden'); } else c.classList.add('hidden');
@@ -173,35 +174,45 @@ function mpResultView() {
 
 /* ---------- 순위표 / 상대 패널 배치 ---------- */
 function mpOppWanted() { return S.mpOpp === 'on' || (S.mpOpp === 'auto' && innerWidth >= 800 && innerHeight >= 340); }
+/* 순위표·상대 패널 자리: 내 레인판 위치(가운데/왼쪽/오른쪽 정렬, 레인 폭 배율)에 따라 양옆 빈 공간을 계산해서 정한다.
+   자동: 순위표는 왼쪽 공간, 상대 패널은 반대쪽. 한쪽만 넓으면 그쪽에 순위표 아래로 이어 붙임. 둘 다 좁으면 null → 작은 패널(기존 방식) */
+function mpPlace() {
+  const cr = MP.curRound, n = cr ? Math.max(1, cr.parts.length - 1) : 1, K = (G && G.K) || 4, L = calcLayout(Wd, Hd, K), gap = 10;
+  const free = { left: L.left - 8 - gap, right: Wd - (L.left + L.pw) - gap - 62 };      // 오른쪽은 점수·일시정지 버튼 자리를 비워 둠
+  const ok = sd => free[sd] >= 120, oth = sd => sd === 'left' ? 'right' : 'left', zoom = (S.mpRankScale || 100) / 100;
+  const pick = (v, d) => { let sd = v === 'left' || v === 'right' ? v : d; if (!ok(sd)) sd = ok(oth(sd)) ? oth(sd) : null; return sd; };
+  const hs = S.mpRank ? pick(S.mpRankPos, ok('left') ? 'left' : 'right') : null;
+  const os = pick(S.mpOppPos, hs && ok(oth(hs)) ? oth(hs) : (hs || (ok('right') ? 'right' : 'left')));
+  const hud = $('#mpHud'), hudH = ((hud && hud.offsetHeight) || (n + 1) * 57 + 24) * zoom;
+  const place = { L, gap, free, hud: null, opp: null };
+  if (hs) { const w = Math.min(250 * zoom, free[hs]) / zoom; place.hud = { side: hs, w, top: hs === 'right' ? 72 : 48, x: hs === 'right' ? L.left + L.pw + gap : L.left - gap - w * zoom, h: hudH }; }
+  if (os && S.mpOppNotes && Hd >= 340) {
+    const stacked = place.hud && place.hud.side === os, top = (os === 'right' ? 72 : 52) + (stacked ? place.hud.h + 8 : 0), areaH = Hd - top - 14, w = free[os];
+    const cols = n === 1 ? 1 : (w >= 2 * 120 + gap ? 2 : 1), rows = Math.ceil(n / cols), maxW = 250 * (S.mpOppScale || 100) / 100;
+    const cw = Math.floor(Math.min(maxW, (w - gap * (cols - 1)) / cols)), ch = Math.floor(Math.min(640, (areaH - gap * (rows - 1)) / rows));
+    if (cw >= 110 && ch - 92 >= 80) { const bw = cols * cw + gap * (cols - 1); place.opp = { side: os, x: Math.max(4, os === 'right' ? L.left + L.pw + gap : L.left - gap - bw), top, cols, cw, ch, gap, cvW: cw - 16, cvH: ch - 92 }; }
+  }
+  return place;
+}
 function mpHudLayout() {
   const hud = $('#mpHud'), op = $('#mpOpp'), L = $('#mpL'), R = $('#mpR'); if (!hud || !op) return;
-  const col = side => side === 'right' ? R : L;
-  col(S.mpRankPos).append(hud); col(S.mpOppPos).append(op);
-  hud.style.display = S.mpRank ? '' : 'none'; hud.style.zoom = (S.mpRankScale || 100) / 100;
+  const pl = mpPlace(), zoom = (S.mpRankScale || 100) / 100;
+  if (pl.hud) {      // 내 레인판 바로 옆에 붙여서 (zoom을 쓰므로 좌표는 배율로 나눔)
+    L.append(hud); hud.style.cssText = 'position:fixed;left:' + pl.hud.x / zoom + 'px;top:' + pl.hud.top / zoom + 'px;width:' + pl.hud.w + 'px;zoom:' + zoom + ';';
+  } else {           // 양옆이 모두 좁으면 예전처럼 구석 열에
+    (S.mpRankPos === 'right' ? R : L).append(hud); hud.style.cssText = 'zoom:' + zoom + ';';
+  }
+  hud.style.display = S.mpRank ? '' : 'none';
+  if (!pl.opp) (S.mpOppPos === 'right' ? R : L).append(op); else L.append(op);
   op.style.display = mpOppWanted() ? '' : 'none'; op.style.opacity = (S.mpOppAlpha || 85) / 100;
-}
-/* 상대 패널을 놓을 자리: 내 레인판 옆 빈 공간을 최대한 크게 (참고 이미지처럼 레인판 바로 옆에 붙임). 자리가 모자라면 null → 작은 패널로 */
-function mpOppArea(n) {
-  const K = (G && G.K) || 4, L = calcLayout(Wd, Hd, K), gap = 10;
-  const free = sd => sd === 'left' ? L.left - 8 - gap : Wd - (L.left + L.pw) - gap - 62;     // 오른쪽은 점수·일시정지 버튼 자리를 비워 둠
-  let sd = S.mpOppPos === 'left' ? 'left' : 'right'; const other = sd === 'left' ? 'right' : 'left';
-  if (free(sd) < 120 && free(other) >= 120) sd = other;
-  const w = free(sd); if (w < 120 || Hd < 340 || n < 1) return null;
-  const hud = $('#mpHud'), hudSide = S.mpRank && S.mpRankPos === sd && hud && hud.offsetHeight ? hud.offsetHeight + 8 : 0;
-  const top = (sd === 'right' ? 72 : 52) + (hudSide ? hudSide + (sd === 'left' ? 0 : 0) : 0), areaH = Hd - top - 14;
-  const cols = n === 1 ? 1 : (w >= 2 * 120 + gap ? 2 : 1), rows = Math.ceil(n / cols), maxW = 250 * (S.mpOppScale || 100) / 100;
-  const cw = Math.floor(Math.min(maxW, (w - gap * (cols - 1)) / cols)), ch = Math.floor(Math.min(640, (areaH - gap * (rows - 1)) / rows));
-  if (cw < 110 || ch - 92 < 100) return null;
-  const bw = cols * cw + gap * (cols - 1), x = sd === 'right' ? L.left + L.pw + gap : L.left - gap - bw;
-  return { x: Math.max(4, x), top, cols, cw, ch, gap, cvW: cw - 16, cvH: ch - 92 };
 }
 function mpOppStart(keep) {
   const old = keep ? MP.opp : null; mpOppStop(); const cr = MP.curRound, box = $('#mpOpp'); if (!cr || !box) return;
   const me = CLOUD.user.uid; box.innerHTML = ''; MP.opp = {};
   if (!mpOppWanted()) return;
-  const ids = cr.parts.filter(u => u !== me), big = S.mpOppNotes ? mpOppArea(ids.length) : null, dpr = Math.min(2, window.devicePixelRatio || 1);
+  const ids = cr.parts.filter(u => u !== me), pl = mpPlace(), big = S.mpOppNotes ? pl.opp : null, dpr = Math.min(2, window.devicePixelRatio || 1);
   if (big) { box.className = 'big'; box.style.cssText = 'position:fixed;left:' + big.x + 'px;top:' + big.top + 'px;display:grid;grid-template-columns:repeat(' + big.cols + ',' + big.cw + 'px);gap:' + big.gap + 'px;align-items:start;max-width:none;'; }
-  else { box.className = ''; box.style.cssText = ''; }
+  else { box.className = ''; box.style.cssText = pl.hud ? 'position:fixed;left:' + pl.hud.x + 'px;top:' + (pl.hud.top + pl.hud.h + 8) + 'px;' : ''; }   // 작은 패널은 순위표가 놓인 자리 바로 아래로
   const sc = (S.mpOppScale || 100) / 100 * (innerHeight < 500 ? 0.75 : 1), W = big ? big.cvW : Math.round(124 * sc), H = big ? big.cvH : Math.round(176 * sc);
   if (!big) box.style.maxWidth = ((W + 16) * 2 + 8) + 'px';
   ids.forEach(uid => {
@@ -214,7 +225,7 @@ function mpOppStart(keep) {
   });
   MP.oppRun = true; MP.oppT = 0; mpOppLoop();
 }
-window.addEventListener('resize', () => { if (MP.oppRun) { clearTimeout(MP.oppRz); MP.oppRz = setTimeout(() => { if (MP.oppRun && G && G.mp) mpOppStart(true); }, 250); } });
+window.addEventListener('resize', () => { if (MP.oppRun) { clearTimeout(MP.oppRz); MP.oppRz = setTimeout(() => { if (MP.oppRun && G && G.mp) { mpHudLayout(); mpOppStart(true); } }, 250); } });
 function mpOppStop() { MP.oppRun = false; if (MP.oppRaf) cancelAnimationFrame(MP.oppRaf); MP.oppRaf = 0; MP.opp = null; const b = $('#mpOpp'); if (b) b.innerHTML = ''; }
 function mpOppResolve(o, cr) {
   const c = mpChartsFor(cr.key).find(x => chartLabel(x) === o.label) || null; o.chart = c; o.notes = null; if (!c) return;
