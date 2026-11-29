@@ -65,7 +65,7 @@ async function mpBeginRound(c) {
   MP.phase = 'play'; MP.lastSig = ''; MP.lastPush = 0; MP.pick = false;
   fb().fs.updateDoc(pdoc(MP.code, uid), { ready: false }).catch(() => {});      // 결과 화면에 머무는 사람이 다음 라운드에 끌려 들어가지 않게
   const rec0 = { sc: 0, cb: 0, mc: 0, pg: 0, dn: 0, nm: myName(), lb: chartLabel(c), rd: cr.n, rn: S.random || 'none', ev: '', ts: mpNow() };
-  rt.set(liveRef(rt, uid), rec0).catch(() => {}); rtcBroadcast(rec0);
+  rt.set(liveRef(rt, uid), rec0).catch(() => {}); mpLiveIn(uid, rec0); rtcBroadcast(rec0);
   mpArmDisconnect(rt, uid);
   show('#mp', false); show('#home', false); show('#select', false);
   startSong(c, { mp: { startAt: cr.startAt, round: cr.n, code: MP.code } });
@@ -93,6 +93,7 @@ function mpPush(g, ts) {
   const ev = g.paused ? '' : mpEvents(g, nowT()), sig = sc + '|' + g.combo + '|' + pg + '|' + ev;
   MP.lastPush = now; if (sig === MP.lastSig) return; MP.lastSig = sig;
   const rec = { sc, cb: g.combo, mc: g.maxCombo, pg, dn: 0, nm: myName(), lb: chartLabel(g.chart), rd: g.mp.round, rn: S.random || 'none', ev, ts: mpNow() };
+  mpLiveIn(CLOUD.user.uid, rec);                                       // 내 기록은 서버를 거치지 않고 바로 내 화면에 반영
   rtcBroadcast(rec);                                                   // 열려 있는 직접 연결로는 항상 전송
   if (!direct) MP.rt.set(liveRef(MP.rt, CLOUD.user.uid), rec).catch(() => {});   // 전원과 직접 연결이 아니면 서버(RTDB)로도
 }
@@ -105,7 +106,7 @@ function mpOnFinish(res, g, forfeit) {
   clearInterval(MP.tick); mpHudShow(false);
   const uid = CLOUD.user.uid;
   const recF = { sc: res.score, cb: 0, mc: res.maxCombo, pg: 100, dn: 1, ff: forfeit ? 1 : 0, rate: Math.round(res.rate * 100) / 100, gr: res.grade, pf: res.perfect ? 1 : 0, fc: res.full ? 1 : 0, nm: myName(), lb: chartLabel(g.chart), rd: g.mp.round, ts: mpNow() };
-  rtcBroadcast(recF); mpRt().then(rt => rt.set(liveRef(rt, uid), recF)).catch(() => {});   // 결과는 서버에도 반드시 남김
+  mpLiveIn(uid, recF, true); rtcBroadcast(recF); mpRt().then(rt => rt.set(liveRef(rt, uid), recF)).catch(() => {});   // 결과는 서버에도 반드시 남김
   MP.phase = 'result'; show('#mp'); mpRender();
 }
 function mpBackToRoom() { MP.phase = 'room'; mpRender(); }
