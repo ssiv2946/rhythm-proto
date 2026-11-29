@@ -1,0 +1,209 @@
+'use strict';
+/* ===== 멀티플레이 1단계: 방 만들기 · 입장 · 곡 보유 확인 · 난이도 선택 · 레디 =====
+   곡 파일은 절대 올리지 않아요. 방에는 곡 이름과 '음원 지문(해시)' 목록만 올라가고,
+   같은 곡인지는 음원 해시로 비교해서 난이도·키 수가 달라도 같은 곡이면 함께 할 수 있어요. */
+const MP = { code: '', room: null, players: [], unsub: [], hb: 0, lib: null, libP: null, pick: false, prevSong: undefined, pending: '', joining: false };
+const MP_MAX = 4, MP_STALE = 50000;
+try { MP.pending = (new URLSearchParams(location.search).get('room') || '').replace(/\D/g, '').slice(0, 4); } catch (e) {}
+
+/* ---------- 곡 지문 ---------- */
+async function songKeyOf(c) {
+  if (c.builtin) return 'b:' + c.pid;
+  if (!c.pid) return 'demo:' + c.title;
+  if (c.audioKey) { try { return 'h:' + await c.audioKey(); } catch (e) {} }
+  return 'x:' + c.title + '|' + (c.artist || '');
+}
+function mpEnsureLib(force) {
+  if (force) { MP.lib = null; MP.libP = null; }
+  if (MP.lib) return Promise.resolve(MP.lib);
+  if (!MP.libP) MP.libP = (async () => {
+    const seen = new Map();
+    for (const g of buildGroups()) { const k = await songKeyOf(g.charts[0]); if (!seen.has(k)) seen.set(k, { key: k, gid: g.gid, title: g.title, artist: g.artist || '' }); }
+    MP.lib = [...seen.values()]; MP.libP = null; mpRender(); return MP.lib;
+  })();
+  return MP.libP;
+}
+function mpChartsFor(key) {
+  const e = (MP.lib || []).find(x => x.key === key); if (!e) return [];
+  const g = buildGroups().find(x => x.gid === e.gid); return g ? g.charts.slice().sort((a, b) => lvKey(a) - lvKey(b) || a.keys - b.keys) : [];
+}
+const chartLabel = c => c.keys + 'K · ' + (c.version || '') + ' · ' + lvTxt(c);
+
+/* ---------- 상태 보조 ---------- */
+const mpActive = p => Date.now() - (p.lastSeen || 0) < MP_STALE;
+const mpMe = () => CLOUD.user && MP.players.find(p => p.uid === CLOUD.user.uid);
+function mpHostUid() {
+  const act = MP.players.filter(mpActive); if (!MP.room) return '';
+  if (act.some(p => p.uid === MP.room.hostUid)) return MP.room.hostUid;
+  return act.slice().sort((a, b) => a.joinedAt - b.joinedAt)[0]?.uid || '';
+}
+const mpIsHost = () => !!CLOUD.user && mpHostUid() === CLOUD.user.uid;
+const mpHas = (p, key) => !!key && (p.keys || []).includes(key);
+const fb = () => CLOUD.fb, rdoc = code => fb().fs.doc(fb().db, 'rooms', code), pdoc = (code, uid) => fb().fs.doc(fb().db, 'rooms', code, 'players', uid);
+const myName = () => (CLOUD.user.displayName || CLOUD.user.email || '플레이어').slice(0, 14);
+const mpLink = () => location.origin + location.pathname + '?room=' + MP.code;
+
+/* ---------- 방 만들기 / 입장 / 나가기 ---------- */
+async function mpCreate() {
+  if (!CLOUD.user || MP.joining) return; MP.joining = true; mpRender();
+  try {
+    await mpEnsureLib(); const { fs } = fb(); let code = '';
+    for (let t = 0; t < 10 && !code; t++) { const c = String(Math.floor(1000 + Math.random() * 9000)); if (!(await fs.getDoc(rdoc(c))).exists()) code = c; }
+    if (!code) throw new Error('빈 방 번호를 찾지 못했어요');
+    await fs.setDoc(rdoc(code), { hostUid: CLOUD.user.uid, hostName: myName(), createdAt: Date.now(), updatedAt: Date.now(), state: 'lobby', song: null });
+    await mpEnter(code);
+  } catch (e) { toast('방을 만들지 못했어요 (' + (e.code || e.message || e) + ')'); }
+  MP.joining = false; mpRender();
+}
+async function mpJoin(code) {
+  code = String(code || '').replace(/\D/g, '').slice(0, 4);
+  if (code.length !== 4) return toast('방 번호 4자리를 입력해 주세요');
+  if (!CLOUD.user || MP.joining) return; MP.joining = true; mpRender();
+  try {
+    await mpEnsureLib(); const { fs } = fb();
+    const snap = await fs.getDoc(rdoc(code)); if (!snap.exists()) throw new Error('방을 찾을 수 없어요');
+    const ps = await fs.getDocs(fs.collection(fb().db, 'rooms', code, 'players'));
+    const act = ps.docs.map(d => d.data()).filter(mpActive);
+    if (act.length >= MP_MAX && !act.some(p => p.uid === CLOUD.user.uid)) throw new Error('방이 가득 찼어요 (' + MP_MAX + '명)');
+    await mpEnter(code);
+  } catch (e) { toast(e.code === 'permission-denied' ? '방에 들어갈 권한이 없어요 (Firestore 규칙 확인)' : (e.message || '입장하지 못했어요')); }
+  MP.joining = false; mpRender();
+}
+async function mpEnter(code) {
+  const { fs } = fb(), uid = CLOUD.user.uid;
+  await fs.setDoc(pdoc(code, uid), { uid, name: myName(), joinedAt: Date.now(), lastSeen: Date.now(), ready: false, chartId: '', chartLabel: '', keys: MP.lib.map(x => x.key) });
+  MP.code = code; MP.room = null; MP.players = []; MP.prevSong = undefined; MP.pick = false;
+  MP.unsub = [
+    fs.onSnapshot(rdoc(code), s => { if (MP.code !== code) return; if (!s.exists()) { mpCleanup(); toast('방이 닫혔어요'); mpRender(); return; } MP.room = s.data(); mpSync(); }),
+    fs.onSnapshot(fs.collection(fb().db, 'rooms', code, 'players'), s => { if (MP.code !== code) return; MP.players = s.docs.map(d => d.data()).sort((a, b) => a.joinedAt - b.joinedAt); mpSync(); })
+  ];
+  clearInterval(MP.hb);
+  MP.hb = setInterval(() => { if (!MP.code) return; fs.updateDoc(pdoc(MP.code, uid), { lastSeen: Date.now() }).catch(() => {}); if (mpIsHost()) fs.updateDoc(rdoc(MP.code), { updatedAt: Date.now() }).catch(() => {}); }, 15000);
+  try { history.replaceState(null, '', location.pathname + '?room=' + code); } catch (e) {}
+}
+function mpCleanup() { MP.unsub.forEach(u => { try { u(); } catch (e) {} }); MP.unsub = []; clearInterval(MP.hb); MP.code = ''; MP.room = null; MP.players = []; MP.pick = false; try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+async function mpLeave() {
+  const code = MP.code, uid = CLOUD.user && CLOUD.user.uid; if (!code) return;
+  const others = MP.players.filter(p => p.uid !== uid && mpActive(p));
+  mpCleanup(); mpRender();
+  try { const { fs } = fb(); if (!others.length) await fs.deleteDoc(rdoc(code)); await fs.deleteDoc(pdoc(code, uid)); } catch (e) {}
+}
+window.addEventListener('pagehide', () => { if (MP.code && CLOUD.user) { try { fb().fs.deleteDoc(pdoc(MP.code, CLOUD.user.uid)); } catch (e) {} } });
+
+/* 서버 상태가 바뀔 때마다: 방장 승계 · 곡 변경 시 내 상태 초기화 · 내 난이도 자동 선택 */
+function mpSync() {
+  if (!MP.code || !MP.room || !CLOUD.user) return mpRender();
+  const { fs } = fb(), uid = CLOUD.user.uid, me = mpMe();
+  if (me && mpHostUid() === uid && MP.room.hostUid !== uid) fs.updateDoc(rdoc(MP.code), { hostUid: uid, hostName: myName(), updatedAt: Date.now() }).catch(() => {});
+  const sk = MP.room.song ? MP.room.song.key : '';
+  if (me && MP.prevSong !== sk) {
+    MP.prevSong = sk;
+    const cs = sk ? mpChartsFor(sk) : [], c = cs[0];
+    fs.updateDoc(pdoc(MP.code, uid), { ready: false, chartId: c ? c.id : '', chartLabel: c ? chartLabel(c) : '' }).catch(() => {});
+  }
+  mpRender();
+}
+function mpOnLibraryChanged() {
+  if (!MP.lib && !MP.libP && !MP.code) return;
+  MP.lib = null; MP.libP = null;
+  mpEnsureLib().then(lib => {
+    if (!MP.code || !CLOUD.user) return;
+    fb().fs.updateDoc(pdoc(MP.code, CLOUD.user.uid), { keys: lib.map(x => x.key) }).catch(() => {});
+    MP.prevSong = undefined; mpSync();
+  });
+}
+
+/* ---------- 행동 ---------- */
+async function mpPickSong(e) {
+  MP.pick = false; const cs = mpChartsFor(e.key), c = cs[0]; if (!c) return mpRender();
+  let len = getLen(c); if (!len) { try { len = (await c.load()).duration; setLen(c, len); } catch (er) { len = 0; } }
+  try { await fb().fs.updateDoc(rdoc(MP.code), { song: { key: e.key, title: e.title, artist: e.artist, len: Math.round(len * 10) / 10 }, updatedAt: Date.now() }); } catch (er) { toast('곡을 바꾸지 못했어요'); }
+}
+function mpSetChart(c) { fb().fs.updateDoc(pdoc(MP.code, CLOUD.user.uid), { chartId: c.id, chartLabel: chartLabel(c), ready: false }).catch(() => {}); }
+function mpToggleReady() { const me = mpMe(); if (!me || !me.chartId) return; fb().fs.updateDoc(pdoc(MP.code, CLOUD.user.uid), { ready: !me.ready }).catch(() => {}); }
+function mpCopyLink() { const u = mpLink(); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('초대 링크를 복사했어요'), () => toast(u)); }
+
+/* ---------- 화면 ---------- */
+function openMulti() { show('#mp'); mpEnsureLib(); mpRender(); }
+function closeMulti() { show('#mp', false); }
+function mpAuthChanged() {
+  if (isShown('#mp')) mpRender();
+  if (MP.pending && CLOUD.user && !MP.code) { const c = MP.pending; MP.pending = ''; openMulti(); mpJoin(c); }
+  else if (MP.pending && !CLOUD.user && CLOUD.on && !isShown('#mp')) openMulti();
+}
+function mpRender() {
+  const root = $('#mp'); if (!root || !isShown('#mp')) return;
+  root.innerHTML = '';
+  root.append(MP.code && MP.room ? mpRoomView() : mpEntryView());
+}
+function mpHead(title, right) {
+  return h('header', { class: 'opt-head mp-head' }, h('div', { class: 'gp-title' }, h('span', { class: 'gi' }, '◈'), title), h('div', { style: { flex: 1 } }), right);
+}
+function mpEntryView() {
+  const ready = !!MP.lib, wrap = h('div', { class: 'mp-wrap' });
+  let body;
+  if (!CLOUD.on) body = h('div', { class: 'mp-msg' }, '멀티플레이는 로그인 설정이 켜진 배포 주소에서만 쓸 수 있어요.');
+  else if (!CLOUD.user) body = h('div', { class: 'mp-msg' }, MP.pending ? '방 ' + MP.pending + '에 들어가려면 로그인이 필요해요.' : '멀티플레이는 Google 로그인이 필요해요.', h('button', { class: 'btn pri', onclick: cloudLogin }, 'Google 로그인'));
+  else {
+    const inp = h('input', { class: 'mp-code', inputmode: 'numeric', maxlength: 4, placeholder: '방 번호 4자리', value: MP.pending || '' });
+    inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 4); });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') mpJoin(inp.value); e.stopPropagation(); });
+    body = h('div', { class: 'mp-box' },
+      h('button', { class: 'mp-big', disabled: MP.joining || !ready, onclick: mpCreate }, h('b', null, '방 만들기'), h('small', null, '내가 방장이 돼요')),
+      h('div', { class: 'mp-or' }, '또는'),
+      h('div', { class: 'mp-join' }, inp, h('button', { class: 'btn pri', disabled: MP.joining || !ready, onclick: () => mpJoin(inp.value) }, '입장')),
+      h('div', { class: 'mp-lib' }, ready ? '내 곡 ' + MP.lib.length + '개 확인됨 (곡 파일은 올라가지 않아요)' : '내 곡 목록 확인 중…'));
+  }
+  wrap.append(body);
+  return h('div', { class: 'mp-screen' }, mpHead('MULTIPLAYER', h('button', { class: 'gp-exit', onclick: closeMulti }, h('kbd', null, 'ESC'), ' EXIT')), wrap);
+}
+function mpRoomView() {
+  const R = MP.room, host = mpHostUid(), me = mpMe(), song = R.song, isHost = mpIsHost();
+  const act = MP.players.filter(mpActive);
+  const rows = act.map(p => {
+    const has = song ? mpHas(p, song.key) : null;
+    return h('div', { class: 'mp-pl' + (p.uid === CLOUD.user.uid ? ' me' : '') },
+      h('div', { class: 'av' }, (p.name || '?').slice(0, 1).toUpperCase()),
+      h('div', { class: 'pi' }, h('b', null, p.name, p.uid === host ? h('i', { class: 'crown' }, '방장') : null),
+        h('small', null, !song ? '곡 선택 대기' : has ? (p.chartLabel || '난이도 선택 중') : '이 곡이 없어요')),
+      h('div', { class: 'st' }, song ? h('em', { class: has ? 'ok' : 'no' }, has ? '곡 보유' : '곡 없음') : null, h('em', { class: p.ready ? 'rd' : '' }, p.ready ? 'READY' : '대기')));
+  });
+  const songCard = h('div', { class: 'mp-song' },
+    song ? [h('small', null, 'SONG'), h('h2', null, song.title), h('p', null, (song.artist || '—') + (song.len ? ' · ♪ ' + fmtLen(song.len) : ''))]
+      : [h('small', null, 'SONG'), h('h2', { class: 'none' }, isHost ? '곡을 골라 주세요' : '방장이 곡을 고르는 중…')],
+    isHost ? h('button', { class: 'btn pri', onclick: () => { MP.pick = true; mpRender(); } }, song ? '곡 변경' : '곡 선택') : null);
+  let mine = null;
+  if (song && me) {
+    if (mpHas(me, song.key)) {
+      const cs = mpChartsFor(song.key);
+      mine = h('div', { class: 'mp-mine' }, h('small', null, '내 난이도 (곡만 같으면 서로 달라도 돼요)'),
+        h('div', { class: 'mp-diffs' }, cs.map(c => h('button', { class: 'df' + (me.chartId === c.id ? ' on' : ''), onclick: () => mpSetChart(c) }, h('small', null, c.keys + 'K · ' + (c.version || '')), h('b', null, lvTxt(c))))),
+        h('button', { class: 'mp-ready' + (me.ready ? ' on' : ''), disabled: !me.chartId, onclick: mpToggleReady }, me.ready ? '준비 취소' : '준비 완료'));
+    } else mine = h('div', { class: 'mp-mine miss' }, h('b', null, '이 곡이 내 기기에 없어요'), h('p', null, '"' + song.title + '"' + (song.artist ? ' — ' + song.artist : '') + (song.len ? ' (' + fmtLen(song.len) + ')' : '') + ' 의 같은 .osz 파일을 불러오면 자동으로 참가할 수 있어요.'),
+      h('button', { class: 'btn pri', onclick: () => $('#file').click() }, '＋ .osz 불러오기'));
+  }
+  const allReady = act.length >= 2 && song && act.every(p => p.ready && mpHas(p, song.key));
+  const foot = h('div', { class: 'mp-foot' },
+    h('span', { class: 'mp-stat' + (allReady ? ' ok' : '') }, !song ? '곡이 정해지면 시작할 수 있어요' : allReady ? '전원 준비 완료!' : act.length < 2 ? '친구를 기다리는 중 (2명 이상)' : '모두 준비하면 시작할 수 있어요'),
+    isHost ? h('button', { class: 'btn pri', disabled: true, title: '다음 단계에서 열려요' }, 'START (다음 단계)') : null);
+  const view = h('div', { class: 'mp-screen' },
+    mpHead('ROOM ' + MP.code, h('div', { class: 'mp-hbtn' }, h('button', { class: 'btn', onclick: mpCopyLink }, '초대 링크 복사'), h('button', { class: 'gp-exit', onclick: mpLeave }, '나가기'))),
+    h('div', { class: 'mp-body' },
+      h('div', { class: 'mp-players' }, h('h3', null, 'PLAYERS ' + act.length + '/' + MP_MAX), rows),
+      h('div', { class: 'mp-side' }, songCard, mine, foot)));
+  if (MP.pick) view.append(mpPicker(act));
+  return view;
+}
+function mpPicker(act) {
+  const items = (MP.lib || []).map(e => ({ e, miss: act.filter(p => !mpHas(p, e.key)).length })).sort((a, b) => a.miss - b.miss || a.e.title.localeCompare(b.e.title, 'ko'));
+  const q = h('input', { class: 'mp-code', placeholder: '곡 검색', style: { width: '100%' } });
+  const list = h('div', { class: 'mp-plist' }, items.map(({ e, miss }) => h('button', { class: 'mp-pi', 'data-q': (e.title + ' ' + e.artist).toLowerCase(), onclick: () => mpPickSong(e) },
+    h('div', null, h('b', null, e.title), h('small', null, e.artist || '—')), h('em', { class: miss ? 'no' : 'ok' }, miss ? miss + '명 없음' : '전원 보유'))));
+  q.addEventListener('input', () => { const v = q.value.trim().toLowerCase(); $$('.mp-pi', list).forEach(b => b.classList.toggle('hidden', !!v && !b.dataset.q.includes(v))); });
+  q.addEventListener('keydown', e => e.stopPropagation());
+  return h('div', { class: 'overlay mp-pick' }, h('div', { class: 'box' }, h('div', { class: 'mp-ph' }, h('b', null, '곡 선택'), h('button', { class: 'btn', onclick: () => { MP.pick = false; mpRender(); } }, '닫기')), q, list));
+}
+window.addEventListener('keydown', e => {
+  if (G || !isShown('#mp') || isShown('#gp') || isShown('#opt') || isShown('#rec')) return;
+  if (e.code === 'Escape') { e.preventDefault(); if (MP.pick) { MP.pick = false; mpRender(); } else if (!MP.code) closeMulti(); }
+});

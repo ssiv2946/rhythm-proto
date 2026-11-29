@@ -184,7 +184,7 @@ async function deleteGroup(s) {
   if (SEL.delArm !== s.gid) { SEL.delArm = s.gid; renderSelect(); setTimeout(() => { if (SEL.delArm === s.gid) { SEL.delArm = ''; if (isShown('#select')) renderSelect(); } }, 2500); return; }
   SEL.delArm = ''; await dbDel(s.pid);
   userCharts = userCharts.filter(c => c.pid !== s.pid);
-  refreshGroups(); renderSelect(); toast('"' + s.title + '"을(를) 지웠어요');
+  refreshGroups(); renderSelect(); if (typeof mpOnLibraryChanged === 'function') mpOnLibraryChanged(); toast('"' + s.title + '"을(를) 지웠어요');
 }
 
 /* ---------- 키보드 (선택 화면) ---------- */
@@ -316,7 +316,7 @@ async function importFiles(files) {
     }
   } catch (e) { toast('불러오기에 실패했어요: ' + (e && e.message ? e.message : e)); }
   show('#ovLoad', false); $('#ovLoad .box').textContent = '불러오는 중…';
-  if (added) { refreshGroups(firstGid); SEL.ci = 0; SEL.K = null; renderSelect(); if (isShown('#home')) renderHome(); toast(added + '개 채보를 불러왔어요' + (skipped ? ' (4~8키 외 ' + skipped + '개 제외)' : '')); }
+  if (added) { refreshGroups(firstGid); SEL.ci = 0; SEL.K = null; renderSelect(); if (isShown('#home')) renderHome(); if (typeof mpOnLibraryChanged === 'function') mpOnLibraryChanged(); toast(added + '개 채보를 불러왔어요' + (skipped ? ' (4~8키 외 ' + skipped + '개 제외)' : '')); }
   else toast('쓸 수 있는 채보를 찾지 못했어요 (.osz 또는 mania .osu + 음원)');
 }
 async function loadUserCharts() {
@@ -339,6 +339,7 @@ function accountBtn() {
   return h('button', { class: 'tb login on', title: '로그아웃', onclick: cloudLogout }, h('i', null, nm.slice(0, 1).toUpperCase()), h('span', { class: 'lb' }, nm.length > 10 ? nm.slice(0, 10) + '…' : nm));
 }
 function onAuthChanged() {
+  if (typeof mpAuthChanged === 'function') mpAuthChanged();
   if (isShown('#home')) renderHome();
   if (isShown('#select')) renderSelect();
   if (isShown('#rec')) renderRecords();

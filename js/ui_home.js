@@ -16,7 +16,7 @@ function renderHome() {
   root.innerHTML = '';
   const menu = h('div', { class: 'hm-menu' },
     h('button', { class: 'hm-btn main', onclick: homeToSelect }, h('b', null, 'SINGLE'), h('small', null, '혼자 플레이 · 곡 선택'), h('kbd', null, 'Enter')),
-    h('button', { class: 'hm-btn off', onclick: () => toast('멀티플레이는 준비 중이에요') }, h('b', null, 'MULTI'), h('small', null, '친구와 실시간 대결'), h('i', { class: 'soon' }, '준비중')),
+    h('button', { class: 'hm-btn', onclick: openMulti }, h('b', null, 'MULTI'), h('small', null, '친구와 실시간 대결'), h('i', { class: 'soon beta' }, 'BETA')),
     h('div', { class: 'hm-row' },
       h('button', { class: 'hm-btn', onclick: openRecords }, h('b', null, '★ 내 기록'), h('small', null, '최고 점수')),
       h('button', { class: 'hm-btn', onclick: () => openGP('play', null, 'select') }, h('b', null, '⚙ 설정'), h('small', null, '속도 · 화면 · 입력'))));
@@ -29,7 +29,7 @@ function renderHome() {
   if (g) groupImg(g).then(u => { if (u && isShown('#home') && curGroup() === g) { root.style.setProperty('--bgimg', 'url("' + u + '")'); root.classList.add('hasbg'); } });
 }
 window.addEventListener('keydown', e => {
-  if (G || !isShown('#home') || isShown('#gp') || isShown('#opt') || isShown('#rec') || isShown('#ovCal') || isShown('#ovLoad')) return;
+  if (G || !isShown('#home') || isShown('#gp') || isShown('#opt') || isShown('#rec') || isShown('#mp') || isShown('#ovCal') || isShown('#ovLoad')) return;
   if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); homeToSelect(); }
   else if (e.code === 'F1') { e.preventDefault(); openGP('play', null, 'select'); }
 });

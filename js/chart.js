@@ -103,6 +103,17 @@ function computeLevel(notes) {
   return clamp(Math.round(notes.length / Math.max(dur, 1) * 1.15), 1, 15);
 }
 
+/* ---- 음원 지문(멀티에서 '같은 곡'인지 비교용): 파일 내용 해시, 결과는 기기에 저장 ---- */
+async function audioHash(a, c) {
+  const ck = 'rp2-ah|' + (c.title || '') + '|' + a.name + '|' + (a.size || 0);
+  try { const v = localStorage.getItem(ck); if (v) return v; } catch (e) {}
+  const buf = await a.read(); let v;
+  try { const d = new Uint8Array(await crypto.subtle.digest('SHA-1', buf)); v = Array.from(d.slice(0, 10), x => x.toString(16).padStart(2, '0')).join(''); }
+  catch (e) { const u = new Uint8Array(buf); let x = 2166136261, y = 5381; for (let i = 0; i < u.length; i++) { x = Math.imul(x ^ u[i], 16777619); y = (y * 33 + u[i]) | 0; } v = (x >>> 0).toString(16) + (y >>> 0).toString(16) + u.length.toString(16); }
+  try { localStorage.setItem(ck, v); } catch (e) {}
+  return v;
+}
+
 /* ---- 파일 → 채보 목록 ---- */
 async function parseFiles(files) {
   const pool = [];
@@ -110,10 +121,10 @@ async function parseFiles(files) {
     const low = f.name.toLowerCase();
     if (low.endsWith('.osz') || low.endsWith('.zip')) {
       const z = await openZip(await f.arrayBuffer());
-      for (const e of z.entries) { if (e.name.endsWith('/')) continue; pool.push({ name: e.name.split('/').pop(), read: () => z.read(e) }); }
-    } else pool.push({ name: f.name, read: () => f.arrayBuffer() });
+      for (const e of z.entries) { if (e.name.endsWith('/')) continue; pool.push({ name: e.name.split('/').pop(), size: e.usize, read: () => z.read(e) }); }
+    } else pool.push({ name: f.name, size: f.size, read: () => f.arrayBuffer() });
   }
-  const out = [], bufCache = new Map(), imgCache = new Map();
+  const out = [], bufCache = new Map(), imgCache = new Map(), akCache = new Map();
   for (const p of pool.filter(p => p.name.toLowerCase().endsWith('.osu'))) {
     const c = parseOsu(new TextDecoder('utf-8').decode(await p.read()));
     if (c.error || !c.notes.length) continue;
@@ -123,7 +134,8 @@ async function parseFiles(files) {
     out.push({
       img: im ? () => { if (!imgCache.has(im)) imgCache.set(im, im.read().then(b => URL.createObjectURL(new Blob([b], { type: /\.png$/i.test(im.name) ? 'image/png' : 'image/jpeg' }))).catch(() => null)); return imgCache.get(im); } : null,
       title: c.title, artist: c.artist, version: c.version, preview: c.preview, ...fileLevel(c), keys: c.keys, notes: c.notes, bpm: c.bpm, level: computeLevel(c.notes),
-      load: () => { if (!bufCache.has(a)) bufCache.set(a, a.read().then(decode)); return bufCache.get(a); }
+      load: () => { if (!bufCache.has(a)) bufCache.set(a, a.read().then(decode)); return bufCache.get(a); },
+      audioKey: () => { if (!akCache.has(a)) akCache.set(a, audioHash(a, c)); return akCache.get(a); }
     });
   }
   return out;

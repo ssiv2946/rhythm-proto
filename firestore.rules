@@ -5,5 +5,22 @@ service cloud.firestore {
     match /users/{uid}/records/{key} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
+
+    // 멀티플레이 방: 로그인한 사람만. 곡 파일은 저장하지 않고 곡 이름·음원 지문·점수 정도만 오가요.
+    match /rooms/{code} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.hostUid == request.auth.uid;
+      // 방장이거나, 그 방에 참가자로 들어와 있는 사람만 방 정보를 바꿀 수 있어요.
+      allow update: if request.auth != null && (
+        resource.data.hostUid == request.auth.uid ||
+        exists(/databases/$(database)/documents/rooms/$(code)/players/$(request.auth.uid)));
+      allow delete: if request.auth != null &&
+        exists(/databases/$(database)/documents/rooms/$(code)/players/$(request.auth.uid));
+
+      match /players/{uid} {
+        allow read: if request.auth != null;
+        allow write: if request.auth != null && request.auth.uid == uid;
+      }
+    }
   }
 }
