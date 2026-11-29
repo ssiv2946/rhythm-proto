@@ -140,6 +140,14 @@ let BEST = {}, STATS = { plays: 0 };
 try { BEST = JSON.parse(localStorage.getItem('rp2-best') || '{}'); STATS = Object.assign(STATS, JSON.parse(localStorage.getItem('rp2-stats') || '{}')); } catch (e) {}
 const saveBest = () => { try { localStorage.setItem('rp2-best', JSON.stringify(BEST)); localStorage.setItem('rp2-stats', JSON.stringify(STATS)); } catch (e) {} };
 
+/* ---- 곡 길이(초): 음원을 한 번 읽을 때 기기에 저장해 둠 ---- */
+let LEN = {};
+try { LEN = JSON.parse(localStorage.getItem('rp2-len') || '{}'); } catch (e) {}
+const lenKey = c => (c.pid || c.id) + '|' + (c.title || '');
+const getLen = c => LEN[lenKey(c)] || 0;
+function setLen(c, sec) { if (!(sec > 0)) return; LEN[lenKey(c)] = Math.round(sec * 10) / 10; try { localStorage.setItem('rp2-len', JSON.stringify(LEN)); } catch (e) {} }
+const fmtLen = sec => sec > 0 ? Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0') : '';
+
 /* ---- 데모 곡: 직접 합성 + 자동 채보 (오리지널) ---- */
 const DEMO = { bpm: 128, bars: 32 };
 function makeDemoAudio(ac) {

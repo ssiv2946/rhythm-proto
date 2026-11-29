@@ -376,3 +376,4 @@ body.padmode #ovPause .pz-tip{display:none}@media (pointer:coarse){#ovPause .pz-
  .song-list::-webkit-scrollbar-thumb,.gp-content::-webkit-scrollbar-thumb,.opt-body::-webkit-scrollbar-thumb,.sortbar::-webkit-scrollbar-thumb,.detail-pane::-webkit-scrollbar-thumb,.rec-body::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--a3),var(--a2));border-radius:8px;border:1px solid rgba(0,0,0,.35)}
  .song-list::-webkit-scrollbar-thumb:hover,.gp-content::-webkit-scrollbar-thumb:hover,.opt-body::-webkit-scrollbar-thumb:hover,.sortbar::-webkit-scrollbar-thumb:hover{background:var(--a4)}
 }
+.meta p.glen{font-weight:700;opacity:.9;font-size:13px;letter-spacing:.04em}.meta p.glen:empty{display:none}

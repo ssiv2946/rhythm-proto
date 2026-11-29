@@ -151,7 +151,7 @@ function renderSelect() {
     const ks = groupKeys(g), ds = diffsOf(g, SEL.K), b = BEST[ch.id];
     det.append(
       h('div', { class: 'jacket', 'data-jg': g.gid }, h('span', null, g.title.slice(0, 1).toUpperCase()), h('i', { class: 'bpm' }, g.bpm ? 'BPM ' + Math.round(g.bpm) : ''), h('div', { class: 'eq' }, h('s'), h('s'), h('s'), h('s'))),
-      h('div', { class: 'meta' }, h('h1', null, g.title), h('p', null, g.artist || '—')),
+      h('div', { class: 'meta' }, h('h1', null, g.title), h('p', null, g.artist || '—'), h('p', { class: 'glen' }, getLen(ch) ? '♪ ' + fmtLen(getLen(ch)) : '')),
       h('div', { class: 'ktabs2' }, ks.map(k => h('button', { class: 'kt' + (k === SEL.K ? ' on' : ''), onclick: () => { SEL.K = k; SEL.ci = 0; renderSelect(); } }, k + 'K'))),
       h('div', { class: 'diffs' }, ds.map((d, i) => h('button', { class: 'df' + (i === SEL.ci ? ' on' : ''), onclick: () => { SEL.ci = i; renderSelect(); } }, h('small', null, d.version), h('b', null, lvTxt(d)), h('i', null, (d.notes ? d.notes.length : d.noteCount || 0) + ' notes')))),
       h('div', { class: 'best' + (b ? '' : ' none') },
@@ -174,6 +174,7 @@ function renderSelect() {
   root.classList.toggle('hasbg', !!(g && IMG.get(g.gid)));
   if (g && IMG.get(g.gid)) root.style.setProperty('--bgimg', 'url("' + IMG.get(g.gid) + '")');
   applyImages();
+  if (ch && !getLen(ch)) { const cid = ch.id; ch.load().then(buf => { setLen(ch, buf.duration); const cur = curChart(); const el = $('.glen'); if (el && cur && cur.id === cid) el.textContent = '♪ ' + fmtLen(buf.duration); }).catch(() => {}); }
   previewFor(g);
 }
 
