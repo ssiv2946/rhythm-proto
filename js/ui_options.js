@@ -44,7 +44,7 @@ function ctrlSlider(def, row) {
   inp.oninput = () => set(+inp.value);
   row._step = (dir, big) => set(+S[def.key] + dir * def.step * (big ? 10 : 1));
   upd();
-  return h('div', { class: 'ctl slider' }, h('button', { class: 'arr', onclick: () => set(+S[def.key] - def.step) }, '◀'), inp, h('button', { class: 'arr', onclick: () => set(+S[def.key] + def.step) }, '▶'), out);
+  return h('div', { class: 'ctl slider' }, h('button', { class: 'arr', onclick: () => set(+S[def.key] - def.step) }, '◀︎'), inp, h('button', { class: 'arr', onclick: () => set(+S[def.key] + def.step) }, '▶︎'), out);
 }
 function ctrlSeg(def, row) {
   const box = h('div', { class: 'ctl seg' });
@@ -57,7 +57,7 @@ function ctrlCycle(def, row) {
   const upd = () => { const o = def.opts.find(o => o[0] === S[def.key]) || def.opts[0]; lab.textContent = o[1]; };
   const step = dir => { const i = Math.max(0, def.opts.findIndex(o => o[0] === S[def.key])); S[def.key] = def.opts[(i + dir + def.opts.length) % def.opts.length][0]; upd(); changed(def); if (row.refreshDetail) row.refreshDetail(); };
   row._step = step; upd();
-  return h('div', { class: 'ctl cyc' }, h('button', { class: 'arr', onclick: () => step(-1) }, '◀'), lab, h('button', { class: 'arr', onclick: () => step(1) }, '▶'));
+  return h('div', { class: 'ctl cyc' }, h('button', { class: 'arr', onclick: () => step(-1) }, '◀︎'), lab, h('button', { class: 'arr', onclick: () => step(1) }, '▶︎'));
 }
 function ctrlGrid(def, row) {
   const box = h('div', { class: 'ctl grid' });
@@ -139,6 +139,7 @@ const ROWS = [
   { id: 'panelAlign', main: 'visual', sub: 'screen', t: '패널 정렬', d: '플레이 패널의 위치입니다.', type: 'seg', key: 'panelAlign', opts: [['center', 'CENTER'], ['left', 'LEFT'], ['right', 'RIGHT']] },
   { id: 'bgBright', main: 'visual', sub: 'screen', t: '배경 밝기 (BGA)', d: '배경 연출의 밝기입니다. 플레이 중 F3/F4로도 조절해요.', type: 'slider', key: 'bgBright', min: 0, max: 100, step: 5, fmt: v => v + '%' },
   { id: 'fullscreen', main: 'visual', sub: 'screen', t: '전체 화면', d: '브라우저 전체화면을 켜고 끕니다.', type: 'button', label: '전체화면 전환', fn: toggleFullscreen },
+  { id: 'autoFsGp', main: 'visual', sub: 'screen', t: '게임 시작 시 자동 전체화면', d: '곡을 시작하거나 SINGLE을 누를 때 자동으로 전체화면으로 들어갑니다. 끄면 직접 전환할 때만 바뀌어요.', type: 'seg', key: 'autoFs', opts: [[false, '끔'], [true, '켬']] },
   { id: 'gearSkin', main: 'visual', sub: 'skin', t: '기어 스킨', d: '레인판 틀(기둥·네온 줄·키 패드·판정선) 모양입니다. DJMAX 화면 스타일에서 가장 크게 바뀌어요.\n←→ 이전/다음 스킨', type: 'skinpick', kind: 'gear', key: 'gearSkin', tall: true },
   { id: 'noteSkin', main: 'visual', sub: 'skin', t: '노트 스킨', d: '노트 모양과 색입니다. 레인 색상(흰/파랑) 배치는 그대로 따라가요.\n←→ 이전/다음 스킨', type: 'skinpick', kind: 'note', key: 'noteSkin', tall: true },
   { id: 'panelOpacity', main: 'visual', sub: 'panel', t: '패널 투명도', d: '레인 배경의 투명도입니다. 노트는 그대로 보여요.', type: 'slider', key: 'panelOpacity', min: 0, max: 100, step: 5, fmt: v => v + '%' },
@@ -232,7 +233,7 @@ function ctrlIndicators() {
     for (const [k, label] of items) {
       const out = h('div', { class: 'iv' }, String(S[k])), inp = h('input', { type: 'range', min: 0, max: 1080, step: 5, class: 'vert' }); inp.value = S[k];
       inp.oninput = () => { S[k] = +inp.value; out.textContent = S[k]; changed(); };
-      cols.append(h('div', { class: 'indcol' }, h('div', { class: 'il' }, label), inp, out, h('button', { class: 'arr', title: '초기화', onclick: () => { S[k] = IND_DEF[k]; draw(); changed(); } }, '↺')));
+      cols.append(h('div', { class: 'indcol' }, h('div', { class: 'il' }, label), inp, out, h('button', { class: 'arr', title: '초기화', onclick: () => { S[k] = IND_DEF[k]; draw(); changed(); } }, '↺︎')));
     }
     box.append(h('div', { class: 'indtop' }, h('button', { class: 'btn', onclick: () => { Object.assign(S, IND_DEF); draw(); changed(); } }, '초기화')), cols);
   };
@@ -251,7 +252,7 @@ function ctrlLane() {
       const cur = laneColor(laneK, L);
       strip.append(h('div', { class: 'lk ' + cur }));
       const setC = c => { const a = S.laneColors[laneK] ? S.laneColors[laneK].slice() : Array.from({ length: laneK }, (_, i) => laneColor(laneK, i)); a[L] = c; S.laneColors[laneK] = a; draw(); changed(); };
-      rows.append(h('div', { class: 'lcol' }, h('i', null, String(L + 1)), h('button', { class: 'lc white' + (cur === 'white' ? ' on' : ''), onclick: () => setC('white') }, cur === 'white' ? '✓' : ''), h('button', { class: 'lc blue' + (cur === 'blue' ? ' on' : ''), onclick: () => setC('blue') }, cur === 'blue' ? '✓' : '')));
+      rows.append(h('div', { class: 'lcol' }, h('i', null, String(L + 1)), h('button', { class: 'lc white' + (cur === 'white' ? ' on' : ''), onclick: () => setC('white') }, cur === 'white' ? '✓︎' : ''), h('button', { class: 'lc blue' + (cur === 'blue' ? ' on' : ''), onclick: () => setC('blue') }, cur === 'blue' ? '✓︎' : '')));
     }
     box.append(tabs, strip, rows);
   };
@@ -367,7 +368,7 @@ function renderGP() {
   const root = $('#gp'); root.innerHTML = '';
   const m = mainOf(gp.main);
   const head = h('header', { class: 'gp-head' },
-    h('div', { class: 'gp-title' }, h('span', { class: 'gi' }, '⚙'), '게임플레이 설정'),
+    h('div', { class: 'gp-title' }, h('span', { class: 'gi' }, '⚙︎'), '게임플레이 설정'),
     h('div', { class: 'gp-search' }, h('span', null, '🔍'), h('input', { type: 'text', id: 'gpq', placeholder: '설정 검색', value: gp.q, oninput: e => { gp.q = e.target.value; renderContent(); } }), h('kbd', null, '/')),
     h('div', { class: 'gp-slots' }, h('span', null, '프리셋'), ...Array.from({ length: 10 }, (_, i) => h('button', { class: 'slot' + (S.slot === i + 1 ? ' on' : ''), onclick: () => { loadSlot(i + 1); renderGP(); } }, String(i + 1))), h('em', null, '슬롯 ' + S.slot)),
     h('button', { class: 'gp-exit', onclick: closeGP }, h('kbd', null, 'ESC'), ' EXIT'));
@@ -376,8 +377,8 @@ function renderGP() {
     (m.subs || []).map(s => h('button', { class: 'sub-i' + (s[0] === gp.sub ? ' on' : ''), onclick: () => { gp.sub = s[0]; gp.i = 0; gp.q = ''; renderGP(); } }, s[1])));
   const content = h('section', { class: 'gp-content', id: 'gpc' });
   const side = h('aside', { class: 'gp-side' }, h('div', { class: 'pvwrap' }, h('span', { class: 'pvl' }, '플레이 프리뷰'), h('canvas', { id: 'pvc' })), h('div', { class: 'infotbl', id: 'infotbl' }));
-  const foot = h('footer', { class: 'gp-foot' }, h('div', { class: 'hints' }, h('kbd', null, '▲'), h('kbd', null, '▼'), '항목 이동', h('i', null, '|'), h('kbd', null, '◀'), h('kbd', null, '▶'), '값 변경', h('i', null, '|'), h('kbd', null, 'TAB'), '소분류 전환'),
-    h('div', { class: 'gp-ft-r' }, gp.from === 'select' ? h('button', { class: 'gp-sys', title: '미리듣기·해상도·FPS·전체화면 등 기기 설정', onclick: () => { closeGP(); openOption(); } }, '⚙ 시스템 설정') : null, h('button', { class: 'gp-ok', onclick: closeGP }, '✓ 확인')));
+  const foot = h('footer', { class: 'gp-foot' }, h('div', { class: 'hints' }, h('kbd', null, '▲'), h('kbd', null, '▼'), '항목 이동', h('i', null, '|'), h('kbd', null, '◀︎'), h('kbd', null, '▶︎'), '값 변경', h('i', null, '|'), h('kbd', null, 'TAB'), '소분류 전환'),
+    h('div', { class: 'gp-ft-r' }, gp.from === 'select' ? h('button', { class: 'gp-sys', title: '미리듣기·해상도·FPS·전체화면 등 기기 설정', onclick: () => { closeGP(); openOption(); } }, '⚙︎ 시스템 설정') : null, h('button', { class: 'gp-ok', onclick: closeGP }, '✓︎ 확인')));
   root.append(h('div', { class: 'gp-panel' }, head, h('div', { class: 'gp-body' }, rail, subs, content, side), foot));
   renderContent(); refreshInfo();
 }

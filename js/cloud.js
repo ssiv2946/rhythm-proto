@@ -41,7 +41,7 @@ async function cloudLogin() {
 }
 async function cloudLogout() { if (CLOUD.on) { try { await CLOUD.fb.auth.signOut(CLOUD.fb.au); toast('로그아웃했어요'); } catch (e) {} } }
 
-/* 로그인 직후: 서버 기록 ↔ 이 기기 기록 합치기 (더 높은 점수 우선) */
+/* 로그인 직후: 서버 기록 ↔︎ 이 기기 기록 합치기 (더 높은 점수 우선) */
 async function cloudLoad() {
   const { fs, db } = CLOUD.fb, uid = CLOUD.user.uid;
   try {

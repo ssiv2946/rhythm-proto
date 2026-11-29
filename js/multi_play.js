@@ -96,8 +96,10 @@ function mpHudShow(on) { show('#mpHud', on); show('#mpCount', false); }
 function mpHudRender() {
   const el = $('#mpHud'); if (!el || el.classList.contains('hidden') || !MP.curRound) return;
   const rows = mpRows(), me = CLOUD.user && CLOUD.user.uid; el.innerHTML = '';
-  rows.forEach((r, i) => el.append(h('div', { class: 'mh-row' + (r.uid === me ? ' me' : '') + (r.dn ? ' dn' : '') },
-    h('i', null, i + 1), h('b', null, r.name), h('span', null, fmtScore(r.sc)), h('s', { style: { width: r.pg + '%' } }))));
+  rows.forEach((r, i) => el.append(h('div', { class: 'mh-row' + (r.uid === me ? ' me' : '') + (r.dn ? ' dn' : '') + (i === 0 ? ' first' : '') },
+    h('i', null, i + 1),
+    h('div', { class: 'mh-nm' }, h('b', null, r.name), h('small', null, r.dn ? (r.ff ? '포기' : '완주') : (r.cb > 1 ? r.cb + ' COMBO' : r.pg + '%'))),
+    h('span', null, fmtScore(r.sc)), h('s', { style: 'width:' + r.pg + '%' }))));
 }
 function mpHudTick() {
   const g = G; if (!g || !g.mp) return clearInterval(MP.tick);
@@ -108,17 +110,29 @@ function mpHudTick() {
 
 /* ---------- 결과 화면 ---------- */
 function mpResultView() {
-  const cr = MP.curRound, rows = mpRows(), me = CLOUD.user.uid;
+  const cr = MP.curRound, rows = mpRows(), me = CLOUD.user.uid, song = MP.room && MP.room.song;
   const stale = r => !r.dn && (!r.seen || mpNow() - (r.ts || 0) > MP_STALE_LIVE);
   const allDone = rows.length && rows.every(r => r.dn || stale(r));
-  const list = rows.map((r, i) => h('div', { class: 'mp-rr' + (r.uid === me ? ' me' : '') },
+  const GC = { S: '#ffe066', A: '#ff9ad1', B: '#7fd6ff', C: '#a6f0a0', D: '#b9b5c8' };
+  const fin = rows.filter(r => r.dn);
+  const pod = (r, i) => h('div', { class: 'mr-pod p' + (i + 1) + (r.uid === me ? ' me' : ''), style: '--gc:' + (GC[r.gr] || '#fff') },
+    h('div', { class: 'mr-av' }, (r.name || '?').slice(0, 1).toUpperCase(), h('em', null, i + 1)),
+    h('b', { class: 'mr-pn' }, r.name), h('span', { class: 'mr-ps' }, fmtScore(r.sc)),
+    h('small', null, (r.gr || '') + (r.rate !== undefined ? ' · ' + r.rate.toFixed(2) + '%' : '')), h('div', { class: 'mr-bar' }, h('u', null, i === 0 ? '1ST' : i === 1 ? '2ND' : '3RD')));
+  const podium = allDone && fin.length >= 2 ? h('div', { class: 'mr-podium n' + Math.min(3, fin.length) }, [1, 0, 2].filter(i => fin[i]).map(i => pod(fin[i], i))) : null;
+  const list = rows.map((r, i) => h('div', { class: 'mr-row' + (r.uid === me ? ' me' : '') + (r.dn ? '' : ' wait'), style: '--gc:' + (GC[r.gr] || 'var(--a2)') },
     h('i', { class: 'rk' }, r.dn ? i + 1 : '–'),
-    h('div', { class: 'rn' }, h('b', null, r.name), h('small', null, r.lb || '')),
-    r.dn ? h('div', { class: 'rs' }, h('b', null, fmtScore(r.sc)), h('small', null, (r.gr || '') + ' · ' + (r.rate !== undefined ? r.rate.toFixed(2) + '%' : '') + ' · ' + (r.mc || 0) + ' combo' + (r.ff ? ' · 포기' : '')))
-      : h('div', { class: 'rs wait' }, stale(r) ? '이탈' : '플레이 중 ' + r.pg + '%')));
+    h('div', { class: 'mr-who' }, h('b', null, r.name), h('small', null, r.lb || '')),
+    r.dn ? [
+      h('div', { class: 'mr-gr' }, r.gr || '-'),
+      h('div', { class: 'mr-sc' }, h('b', null, fmtScore(r.sc)),
+        h('div', { class: 'mr-rate' }, h('u', { style: 'width:' + Math.min(100, r.rate || 0) + '%' })),
+        h('small', null, (r.rate !== undefined ? r.rate.toFixed(2) + '%' : '') + ' · MAX COMBO ' + (r.mc || 0)), r.ff ? h('em', { class: 'ff' }, '포기') : null)
+    ] : h('div', { class: 'mr-wait' }, stale(r) ? '이탈' : '플레이 중', h('div', { class: 'mr-rate' }, h('u', { style: 'width:' + r.pg + '%' })))));
   return h('div', { class: 'mp-screen' },
     mpHead('RESULT', h('div', { class: 'mp-hbtn' }, h('button', { class: 'btn pri', onclick: mpBackToRoom }, '방으로 돌아가기'))),
-    h('div', { class: 'mp-wrap top' }, h('div', { class: 'mp-box wide' },
-      h('div', { class: 'mp-stat' + (allDone ? ' ok' : '') }, allDone ? '최종 순위 (정확도 기준 100만점 — 난이도가 달라도 같은 기준이에요)' : '다른 사람이 끝나길 기다리는 중…'),
-      list)));
+    h('div', { class: 'mp-wrap top' }, h('div', { class: 'mr-box' },
+      h('div', { class: 'mr-song' }, h('small', null, 'ROUND ' + (cr ? cr.n : '')), h('b', null, song ? song.title : '')),
+      h('div', { class: 'mp-stat' + (allDone ? ' ok' : '') }, allDone ? '최종 순위 · 정확도 기준 100만점이라 난이도가 달라도 같은 기준이에요' : '다른 사람이 끝나길 기다리는 중…'),
+      podium, h('div', { class: 'mr-list' }, list))));
 }

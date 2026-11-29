@@ -104,9 +104,9 @@ function renderSelect() {
     h('div', { class: 'top-btns' },
       h('div', { class: 'tgrp' },
         h('button', { class: 'tb', title: '채보 불러오기 (.osz)', onclick: () => $('#file').click() }, h('i', null, '＋'), h('span', { class: 'lb' }, '곡 추가')),
-        h('button', { class: 'tb', title: '전체화면 켜기/끄기', onclick: () => { toggleFullscreen(); setTimeout(() => $('#fsBtn') && ($('#fsBtn i').textContent = document.fullscreenElement ? '⤡' : '⛶'), 350); }, id: 'fsBtn' }, h('i', null, document.fullscreenElement ? '⤡' : '⛶'), h('span', { class: 'lb' }, '전체화면')),
+        h('button', { class: 'tb', title: '전체화면 켜기/끄기', onclick: () => { toggleFullscreen(); setTimeout(() => $('#fsBtn') && ($('#fsBtn i').textContent = document.fullscreenElement ? '⤡' : '⛶︎'), 350); }, id: 'fsBtn' }, h('i', null, document.fullscreenElement ? '⤡' : '⛶︎'), h('span', { class: 'lb' }, '전체화면')),
         h('button', { class: 'tb', title: '내 기록', onclick: openRecords }, h('i', null, '★'), h('span', { class: 'lb' }, '내 기록')),
-        h('button', { class: 'tb', title: '설정 (F1) — 속도·화면·소리·입력·프리셋', onclick: () => openGP('play', null, 'select') }, h('i', null, '⚙'), h('span', { class: 'lb' }, '설정'))),
+        h('button', { class: 'tb', title: '설정 (F1) — 속도·화면·소리·입력·프리셋', onclick: () => openGP('play', null, 'select') }, h('i', null, '⚙︎'), h('span', { class: 'lb' }, '설정'))),
       accountBtn()));
 
   /* 곡 리스트 */
@@ -277,9 +277,9 @@ function renderOption() {
   }
   const tabs = h('nav', { class: 'opt-tabs' }, secs.map(([id, en]) => h('button', { class: 'ot', onclick: () => { const s = $('#opt-' + id); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, en)));
   root.append(h('div', { class: 'opt-panel' },
-    h('header', { class: 'opt-head' }, h('div', { class: 'gp-title' }, h('span', { class: 'gi' }, '☰'), 'OPTION'), tabs, h('button', { class: 'gp-exit', onclick: closeOption }, h('kbd', null, 'ESC'), ' EXIT')),
+    h('header', { class: 'opt-head' }, h('div', { class: 'gp-title' }, h('span', { class: 'gi' }, '☰︎'), 'OPTION'), tabs, h('button', { class: 'gp-exit', onclick: closeOption }, h('kbd', null, 'ESC'), ' EXIT')),
     body,
-    h('footer', { class: 'gp-foot' }, h('div', { class: 'hints' }, h('kbd', null, '▲'), h('kbd', null, '▼'), '항목 이동', h('i', null, '|'), h('kbd', null, '◀'), h('kbd', null, '▶'), '값 변경', h('i', null, '|'), h('kbd', null, 'TAB'), '구역 이동'), h('button', { class: 'gp-ok', onclick: closeOption }, '✓ 확인'))));
+    h('footer', { class: 'gp-foot' }, h('div', { class: 'hints' }, h('kbd', null, '▲'), h('kbd', null, '▼'), '항목 이동', h('i', null, '|'), h('kbd', null, '◀︎'), h('kbd', null, '▶︎'), '값 변경', h('i', null, '|'), h('kbd', null, 'TAB'), '구역 이동'), h('button', { class: 'gp-ok', onclick: closeOption }, '✓︎ 확인'))));
   const nav = $$('.row[data-nav]', body);
   nav.forEach((el, k) => el.addEventListener('click', () => { opt.i = k; markSel(nav, k); }));
   markSel(nav, opt.i);
@@ -373,13 +373,13 @@ function renderRecords() {
   });
   if (!list.length) rows.append(h('div', { class: 'empty' }, '아직 기록이 없어요. 곡을 플레이해 보세요!'));
   const banner = CLOUD.on
-    ? (CLOUD.user ? h('div', { class: 'rbn ok' }, h('i', null, '☁'), h('span', null, h('b', null, who), ' 계정에 동기화 중 · 다른 기기에서도 같은 기록이 보여요'), h('button', { class: 'btn', onclick: cloudLogout }, '로그아웃'))
-      : h('div', { class: 'rbn' }, h('i', null, '☁'), h('span', null, '지금은 이 기기에만 저장돼요. 로그인하면 기기를 바꿔도 기록이 이어져요.'), h('button', { class: 'btn pri', onclick: cloudLogin }, 'Google 로그인')))
+    ? (CLOUD.user ? h('div', { class: 'rbn ok' }, h('i', null, '☁︎'), h('span', null, h('b', null, who), ' 계정에 동기화 중 · 다른 기기에서도 같은 기록이 보여요'), h('button', { class: 'btn', onclick: cloudLogout }, '로그아웃'))
+      : h('div', { class: 'rbn' }, h('i', null, '☁︎'), h('span', null, '지금은 이 기기에만 저장돼요. 로그인하면 기기를 바꿔도 기록이 이어져요.'), h('button', { class: 'btn pri', onclick: cloudLogin }, 'Google 로그인')))
     : h('div', { class: 'rbn' }, h('i', null, '▣'), h('span', null, '이 기기에만 저장되는 기록이에요.'));
   root.append(h('div', { class: 'opt-panel rec-panel' },
     h('header', { class: 'opt-head' }, h('div', { class: 'gp-title' }, h('span', { class: 'gi' }, '★'), '내 기록'), h('div', { style: { flex: 1 } }), h('button', { class: 'gp-exit', onclick: closeRecords }, h('kbd', null, 'ESC'), ' EXIT')),
     h('div', { class: 'opt-body' }, banner,
-      h('div', { class: 'rstats' }, stat('플레이한 곡', String(list.length), '♪'), stat('총 플레이', String(plays), '▶'), stat('평균 정확도', fmtRate(avg), '◎'), stat('S 랭크', String(sCount), '★', 'gold'), stat('ALL 100%', String(ap), '✦', 'pink')),
+      h('div', { class: 'rstats' }, stat('플레이한 곡', String(list.length), '♪'), stat('총 플레이', String(plays), '▶︎'), stat('평균 정확도', fmtRate(avg), '◎'), stat('S 랭크', String(sCount), '★', 'gold'), stat('ALL 100%', String(ap), '✦', 'pink')),
       rows)));
 }
 window.addEventListener('keydown', e => { if (!G && isShown('#rec') && e.code === 'Escape') { e.preventDefault(); closeRecords(); } });

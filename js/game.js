@@ -497,7 +497,7 @@ function drawHUD(c, W, H, g, t, L0, now) {
   c.fillStyle = 'rgba(255,255,255,0.6)'; c.font = '600 ' + Math.round(clamp(u * 2.4, 12, 18)) + 'px system-ui';
   c.fillText((g.done ? g.sumPct / g.done : 100).toFixed(2) + '%', W - 14, 14 + clamp(u * 4.8, 24, 46));
   c.textAlign = 'left'; c.fillStyle = 'rgba(255,255,255,0.45)'; c.font = '600 ' + Math.round(clamp(u * 2.3, 11, 16)) + 'px system-ui';
-  c.fillText(g.chart.title + '  [' + g.chart.version + ']', 66, 18);
+  c.fillText(g.chart.title + '  [' + g.chart.version + ']', 14, 18);
 }
 
 /* 인디케이터: 콤보 / 판정 / EARLY·LATE / 트래커 (위치는 VISUAL > INDICATOR 설정) */
