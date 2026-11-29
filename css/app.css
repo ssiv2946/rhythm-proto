@@ -444,3 +444,17 @@ em.ok{background:#2f9e5b!important;color:#fff}em.no{background:#c0392b!important
 .mp-pi small{display:block;font-size:11px;opacity:.65}.mp-pi b{font-size:14px}
 .hm-btn .soon.beta{background:var(--a2);color:#000}
 @media (max-width:760px){.mp-body{grid-template-columns:1fr}}
+
+/* 멀티: 플레이 화면 실시간 순위 / 카운트다운 / 결과 */
+#mpHud{position:absolute;left:8px;top:calc(44px + env(safe-area-inset-top));width:min(190px,34vw);display:flex;flex-direction:column;gap:3px;z-index:4;pointer-events:none}
+.mh-row{position:relative;display:grid;grid-template-columns:16px 1fr auto;gap:5px;align-items:center;padding:3px 7px;border-radius:7px;background:rgba(0,0,0,.5);font-size:11px;overflow:hidden}
+.mh-row i{font-style:normal;font-weight:900;opacity:.8}.mh-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}.mh-row span{font-variant-numeric:tabular-nums;font-weight:800}
+.mh-row s{position:absolute;left:0;bottom:0;height:2px;background:var(--a2);transition:width .8s linear}
+.mh-row.me{outline:1px solid var(--a2);background:rgba(0,0,0,.65)}.mh-row.dn{opacity:.6}
+#mpCount{position:absolute;inset:0;display:grid;place-items:center;font-size:min(34vh,200px);font-weight:900;color:#fff;text-shadow:0 0 40px var(--a2);z-index:6;pointer-events:none}
+.mp-wrap.top{align-items:start;place-items:start center}
+.mp-box.wide{width:min(620px,100%)}
+.mp-rr{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
+.mp-rr.me{border-color:var(--a2)}.mp-rr .rk{font-style:normal;font-size:24px;font-weight:900;width:34px;text-align:center}
+.mp-rr .rn{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.mp-rr .rn b{font-size:15px}.mp-rr small{font-size:11px;opacity:.65}
+.mp-rr .rs{text-align:right;display:flex;flex-direction:column;gap:2px}.mp-rr .rs b{font-size:20px;font-variant-numeric:tabular-nums}.mp-rr .rs.wait{opacity:.7;font-size:13px}

@@ -3,6 +3,7 @@ window.FIREBASE_CONFIG = {
   apiKey: "AIzaSyDzGpu7k59ynGU5sK0xjFTzksogoGatzFw",
   authDomain: "rhythm-proto.firebaseapp.com",
   projectId: "rhythm-proto",
+  databaseURL: "https://rhythm-proto-default-rtdb.asia-southeast1.firebasedatabase.app",
   appId: "1:441316337628:web:f70d8b8ee87754bc0c5119"
 };
 

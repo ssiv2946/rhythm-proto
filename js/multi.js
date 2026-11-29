@@ -81,8 +81,9 @@ async function mpEnter(code) {
   clearInterval(MP.hb);
   MP.hb = setInterval(() => { if (!MP.code) return; if (document.hidden && Date.now() - MP.lastBeat < MP_BEAT * 2) return; MP.lastBeat = Date.now(); fs.updateDoc(pdoc(MP.code, uid), { lastSeen: Date.now(), expireAt: expireAt() }).catch(() => {}); if (mpIsHost()) fs.updateDoc(rdoc(MP.code), { updatedAt: Date.now(), expireAt: expireAt() }).catch(() => {}); }, MP_BEAT);
   try { history.replaceState(null, '', location.pathname + '?room=' + code); } catch (e) {}
+  mpListenLive();
 }
-function mpCleanup() { MP.unsub.forEach(u => { try { u(); } catch (e) {} }); MP.unsub = []; clearInterval(MP.hb); MP.code = ''; MP.room = null; MP.players = []; MP.pick = false; try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+function mpCleanup() { if (typeof mpStopLive === 'function') mpStopLive(); MP.unsub.forEach(u => { try { u(); } catch (e) {} }); MP.unsub = []; clearInterval(MP.hb); MP.code = ''; MP.room = null; MP.players = []; MP.pick = false; try { history.replaceState(null, '', location.pathname); } catch (e) {} }
 async function mpLeave() {
   const code = MP.code, uid = CLOUD.user && CLOUD.user.uid; if (!code) return;
   const others = MP.players.filter(p => p.uid !== uid && mpActive(p));
@@ -102,6 +103,7 @@ function mpSync() {
     const cs = sk ? mpChartsFor(sk) : [], c = cs[0];
     fs.updateDoc(pdoc(MP.code, uid), { ready: false, chartId: c ? c.id : '', chartLabel: c ? chartLabel(c) : '' }).catch(() => {});
   }
+  if (typeof mpCheckRound === 'function') mpCheckRound();
   mpRender();
 }
 function mpOnLibraryChanged() {
@@ -126,7 +128,7 @@ function mpCopyLink() { const u = mpLink(); (navigator.clipboard ? navigator.cli
 
 /* ---------- 화면 ---------- */
 function openMulti() { show('#mp'); mpEnsureLib(); mpRender(); }
-function closeMulti() { show('#mp', false); }
+function closeMulti() { show('#mp', false); if (!G && !isShown('#select')) show('#home'); }
 function mpAuthChanged() {
   if (isShown('#mp')) mpRender();
   if (MP.pending && CLOUD.user && !MP.code) { const c = MP.pending; MP.pending = ''; openMulti(); mpJoin(c); }
@@ -135,7 +137,7 @@ function mpAuthChanged() {
 function mpRender() {
   const root = $('#mp'); if (!root || !isShown('#mp')) return;
   root.innerHTML = '';
-  root.append(MP.code && MP.room ? mpRoomView() : mpEntryView());
+  root.append(MP.code && MP.room ? (MP.phase === 'result' ? mpResultView() : mpRoomView()) : mpEntryView());
 }
 function mpHead(title, right) {
   return h('header', { class: 'opt-head mp-head' }, h('div', { class: 'gp-title' }, h('span', { class: 'gi' }, '◈'), title), h('div', { style: { flex: 1 } }), right);
@@ -183,10 +185,11 @@ function mpRoomView() {
     } else mine = h('div', { class: 'mp-mine miss' }, h('b', null, '이 곡이 내 기기에 없어요'), h('p', null, '"' + song.title + '"' + (song.artist ? ' — ' + song.artist : '') + (song.len ? ' (' + fmtLen(song.len) + ')' : '') + ' 의 같은 .osz 파일을 불러오면 자동으로 참가할 수 있어요.'),
       h('button', { class: 'btn pri', onclick: () => $('#file').click() }, '＋ .osz 불러오기'));
   }
-  const allReady = act.length >= 2 && song && act.every(p => p.ready && mpHas(p, song.key));
+  const holders = song ? act.filter(p => mpHas(p, song.key)) : [], allReady = !!song && holders.length >= 1 && holders.every(p => p.ready);
+  const canStart = allReady && !!(me && me.ready) && !MP.rtErr;
   const foot = h('div', { class: 'mp-foot' },
-    h('span', { class: 'mp-stat' + (allReady ? ' ok' : '') }, !song ? '곡이 정해지면 시작할 수 있어요' : allReady ? '전원 준비 완료!' : act.length < 2 ? '친구를 기다리는 중 (2명 이상)' : '모두 준비하면 시작할 수 있어요'),
-    isHost ? h('button', { class: 'btn pri', disabled: true, title: '다음 단계에서 열려요' }, 'START (다음 단계)') : null);
+    h('span', { class: 'mp-stat' + (allReady ? ' ok' : '') }, MP.rtErr ? '실시간 서버 오류: ' + MP.rtErr : !song ? '곡이 정해지면 시작할 수 있어요' : allReady ? (isHost ? '전원 준비 완료! START를 눌러요' : '전원 준비 완료! 방장이 시작해요') : '곡을 가진 사람이 모두 준비하면 시작할 수 있어요'),
+    isHost ? h('button', { class: 'btn pri', disabled: !canStart, onclick: mpStart }, 'START') : null);
   const view = h('div', { class: 'mp-screen' },
     mpHead('ROOM ' + MP.code, h('div', { class: 'mp-hbtn' }, h('button', { class: 'btn', onclick: mpCopyLink }, '초대 링크 복사'), h('button', { class: 'gp-exit', onclick: mpLeave }, '나가기'))),
     h('div', { class: 'mp-body' },

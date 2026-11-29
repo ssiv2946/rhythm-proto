@@ -66,7 +66,7 @@ function applyRandom(chart) {
 }
 
 /* ---------- 시작 / 종료 ---------- */
-async function startSong(chart) {
+async function startSong(chart, opts) {
   if (S.autoFs) enterFullscreen();   // 클릭/키 입력 직후여야 브라우저가 허용
   previewStop(true);
   show('#ovLoad'); await new Promise(r => setTimeout(r, 30));
@@ -94,14 +94,22 @@ async function startSong(chart) {
   G = { chart, K, lanes, notes, head: new Array(K).fill(0), drawStart: new Array(K).fill(0), holding: new Array(K).fill(null),
     down: Array.from({ length: K }, () => new Set()), flash: new Array(K).fill(-1e9),
     counts: new Array(12).fill(0), sumPct: 0, done: 0, total: notes.length + holds, combo: 0, maxCombo: 0, comboT: 0, pop: null, hits: [],
-    paused: false, ended: false, count: 0, pauseT: 0, buf, src: null, t0: 0, speedPop: -1e9,
+    paused: false, ended: false, count: 0, pauseT: 0, buf, src: null, t0: 0, speedPop: -1e9, mp: (opts && opts.mp) || null,
     endTime: Math.max(Math.max(...notes.map(n => n.hold ? n.end : n.t)) + 1600, buf.duration * 1000 + 500) /* 노트가 끝나도 곡이 끝날 때까지 진행 */, keymap: activeKeys(K) };
   if (chart.img) chart.img().then(u => { if (u && G && G.chart === chart) { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { if (G && G.chart === chart) G.bgImg = im; }; im.src = u; } });
   show('#select', false); show('#result', false); show('#game'); resize(); audio();
   const src = AC.createBufferSource(); src.buffer = buf; src.connect(bgmBus);
-  G.t0 = AC.currentTime + 1.6; src.start(G.t0); G.src = src;
+  G.t0 = AC.currentTime + (G.mp ? Math.max(0.4, (G.mp.startAt - mpNow()) / 1000) : 1.6); src.start(G.t0); G.src = src;   // 멀티: 서버 시각 기준 같은 순간에 시작
+  if (G.mp && typeof mpGameStarted === 'function') mpGameStarted();
   const g = G; src.onended = () => { if (G === g && !g.paused && !g.ended) finish(); };
   requestAnimationFrame(loop);
+}
+/* 멀티: 중간 포기 (남은 노트는 0점 처리돼 점수에 반영) */
+function mpForfeitNow() {
+  const g = G; if (!g || !g.mp) return; g.ended = true;
+  try { g.src.onended = null; g.src.stop(); } catch (e) {}
+  const res = buildResult(g); G = null; ptr.clear();
+  show('#game', false); mpOnFinish(res, g, true);
 }
 function teardown() {
   if (!G) return; G.ended = true;
@@ -121,7 +129,7 @@ function finish() {
   const g = G; if (!g || g.ended) return; g.ended = true;
   try { g.src.onended = null; g.src.stop(); } catch (e) {}
   const res = buildResult(g); G = null; ptr.clear();
-  show('#game', false); onGameFinish(res);
+  show('#game', false); if (g.mp) mpOnFinish(res, g); else onGameFinish(res);
 }
 
 /* ---------- 판정 처리 ---------- */
@@ -233,6 +241,7 @@ function loop(ts) {
   const g = G; if (!g) return;
   if (S.fpsLimit > 0 && ts - lastFrame < 1000 / S.fpsLimit - 1.5) { requestAnimationFrame(loop); return; }
   lastFrame = ts; fpsN++;
+  if (g.mp) mpPush(g);
   if (ts - fpsT >= 500) {
     fpsShow = Math.round(fpsN * 1000 / (ts - fpsT)); fpsN = 0; fpsT = ts;
     /* 자동 해상도: 플레이 중 프레임이 계속 낮으면(약 2초) 렌더 해상도를 15%씩 낮춰 부드럽게 (곡이 바뀌어도 유지) */
@@ -290,6 +299,7 @@ function fillPauseInfo() {
 }
 function pauseGame() {
   const g = G; if (!g || g.paused || g.ended) return;
+  if (g.mp) { if (!document.hidden) mpEscape(); return; }   // 멀티: 일시정지 없음, ESC 두 번이면 포기
   g.pauseT = nowT(); g.paused = true;
   g.down.forEach((s, L) => { if (g.holding[L]) { g.holding[L].state = 'broken'; g.holding[L] = null; judgeApply({ pct: 0, brk: true }, true, 0); } s.clear(); });
   try { AC.suspend(); } catch (e) {}
