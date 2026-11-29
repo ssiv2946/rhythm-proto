@@ -256,12 +256,24 @@ async function loadBuiltinCharts() {
   const lists = await Promise.all(roots.map(r => loadChartSource(r.root, r.pre)));
   builtinCharts = lists.flat();
 }
+/* manifest는 브라우저 HTTP 캐시 때문에 옛날 것이 남아 새로 올린 곡이 사람마다 안 보일 수 있어서 항상 서버에 확인(no-cache: 안 바뀌었으면 304라 가벼움).
+   네트워크 오류는 2번 더 시도하고, 끝까지 안 되면 캐시에 남은 예전 목록이라도 씀. 404(없는 출처)는 바로 포기. */
+async function fetchManifest(url) {
+  for (let i = 0; i < 3; i++) {
+    try {
+      const res = await fetch(url, { cache: i < 2 ? 'no-cache' : 'force-cache' });
+      if (res.ok) { const j = await res.json(); if (Array.isArray(j)) return j; }
+      else if (res.status < 500) return null;
+    } catch (e) {}
+    await new Promise(r => setTimeout(r, 500 * (i + 1)));
+  }
+  return undefined;   // 끝내 못 불러옴 (404와 구분)
+}
 async function loadChartSource(root, pre) {
   try {
-    const res = await fetch(root + 'manifest.json');
-    if (!res.ok) return [];
-    const sets = await res.json();
-    if (!Array.isArray(sets)) return [];
+    const sets = await fetchManifest(root + 'manifest.json');
+    if (sets === undefined && pre === 'b-') { window.CHART_ERR = true; setTimeout(() => { try { toast('기본 곡 목록을 못 불러왔어요. 네트워크를 확인하고 새로고침해 주세요'); } catch (e) {} }, 1500); }
+    if (!sets) return [];
     const bufCache = new Map();
     const out = [];
     for (const s of sets) {

@@ -136,7 +136,7 @@ for (const d of fs.readdirSync(root, { withFileTypes: true }).filter(e => e.isDi
 }
 for (const d of fs.existsSync(root) ? fs.readdirSync(root, { withFileTypes: true }).filter(e => e.isDirectory()) : [])
   for (const f of fs.readdirSync(path.join(root, d.name))) if (fs.statSync(path.join(root, d.name, f)).size > 25 * 1024 * 1024) warn.push(`${d.name}/${f}: 25MiB 초과 — Cloudflare Pages는 파일당 25MiB까지만 올라가요`);
-if (flag('--cors')) fs.writeFileSync(path.join(root, '_headers'), '/*\n  Access-Control-Allow-Origin: *\n  Cache-Control: public, max-age=86400\n/manifest.json\n  Cache-Control: public, max-age=300\n');
+if (flag('--cors')) fs.writeFileSync(path.join(root, '_headers'), '/*\n  Access-Control-Allow-Origin: *\n  Cache-Control: public, max-age=86400\n/manifest.json\n  ! Cache-Control\n  Cache-Control: public, no-cache\n');
 fs.writeFileSync(out, JSON.stringify(sets, null, 1) + '\n');
 console.log(`manifest.json: 곡 ${sets.length}개 / 채보 ${nCharts}개 → ${out}`);
 for (const w of warn) console.warn('  ! ' + w);

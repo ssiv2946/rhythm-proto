@@ -10,4 +10,5 @@
 /charts/*
   Cache-Control: public, max-age=86400
 /charts/manifest.json
-  Cache-Control: public, max-age=300
+  ! Cache-Control
+  Cache-Control: public, no-cache
