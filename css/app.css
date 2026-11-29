@@ -620,3 +620,8 @@ body.padmode #pauseBtn{top:calc(12px + env(safe-area-inset-top))}
 .rm-s em{font-style:normal;font-size:10px;font-weight:800;padding:3px 8px;border-radius:99px;background:rgba(255,255,255,.12)}
 .rm-s em.ok{background:color-mix(in srgb,#46d68a 28%,transparent);color:#9dffc6}.rm-s em.no{background:color-mix(in srgb,#e5484d 35%,transparent);color:#ffd2d4}.rm-s em.pl{background:color-mix(in srgb,#ffb020 30%,transparent);color:#ffe1a0}
 @media (max-width:760px){.mp-entry{gap:18px}.mp-entry .mp-box{flex:1 1 100%}.mp-rooms{flex:1 1 100%;max-width:none}}
+
+/* 방장 넘기기 */
+.mp-give{font:inherit;font-size:10px;font-weight:800;padding:3px 9px;border-radius:99px;border:1px solid rgba(255,255,255,.25);background:transparent;color:inherit;opacity:.75;cursor:pointer}
+.mp-give:hover{opacity:1;border-color:var(--a2)}
+.mp-give.arm{background:var(--a2);color:#000;border-color:var(--a2);opacity:1}

@@ -76,7 +76,7 @@ async function mpEnter(code) {
   await fs.setDoc(pdoc(code, uid), { uid, name: myName(), joinedAt: Date.now(), lastSeen: Date.now(), ready: false, chartId: '', chartLabel: '', expireAt: expireAt(), keys: MP.lib.map(x => x.key) });
   MP.code = code; MP.room = null; MP.players = []; MP.prevSong = undefined; MP.pick = false;
   MP.unsub = [
-    fs.onSnapshot(rdoc(code), s => { if (MP.code !== code) return; if (!s.exists()) { mpCleanup(); toast('방이 닫혔어요'); mpRender(); return; } MP.room = s.data(); mpSync(); }),
+    fs.onSnapshot(rdoc(code), s => { if (MP.code !== code) return; if (!s.exists()) { mpCleanup(); toast('방이 닫혔어요'); mpRender(); return; } const nr = s.data(); if (MP.room && MP.room.hostUid !== nr.hostUid && CLOUD.user && nr.hostUid === CLOUD.user.uid) toast('이제 내가 방장이에요'); MP.giveArm = ''; MP.room = nr; mpSync(); }),
     fs.onSnapshot(fs.collection(fb().db, 'rooms', code, 'players'), s => { if (MP.code !== code) return; MP.players = s.docs.map(d => d.data()).sort((a, b) => a.joinedAt - b.joinedAt); mpSync(); })
   ];
   clearInterval(MP.hb);
@@ -127,6 +127,15 @@ async function mpPickSong(e) {
   let len = getLen(c); if (!len) { try { len = (await c.load()).duration; setLen(c, len); } catch (er) { len = 0; } }
   try { await fb().fs.updateDoc(rdoc(MP.code), { song: { key: e.key, title: e.title, artist: e.artist, len: Math.round(len * 10) / 10 }, updatedAt: Date.now() }); } catch (er) { toast('곡을 바꾸지 못했어요'); }
 }
+async function mpGiveHost(p) {
+  if (!mpIsHost() || !p || p.uid === CLOUD.user.uid) return;
+  if (MP.giveArm !== p.uid) { MP.giveArm = p.uid; mpRender(); clearTimeout(MP.giveT); MP.giveT = setTimeout(() => { if (MP.giveArm === p.uid) { MP.giveArm = ''; mpRender(); } }, 4000); return; }
+  MP.giveArm = ''; clearTimeout(MP.giveT);
+  if (!mpActive(p)) { toast('그 사람은 지금 접속 중이 아니에요'); return mpRender(); }
+  try { await fb().fs.updateDoc(rdoc(MP.code), { hostUid: p.uid, hostName: p.name || '', updatedAt: Date.now() }); toast(p.name + ' 님에게 방장을 넘겼어요'); }
+  catch (e) { toast('방장을 넘기지 못했어요'); }
+  mpRender();
+}
 function mpSetChart(c) { fb().fs.updateDoc(pdoc(MP.code, CLOUD.user.uid), { chartId: c.id, chartLabel: chartLabel(c), ready: false }).catch(() => {}); }
 function mpToggleReady() { const me = mpMe(); if (!me || !me.chartId) return; fb().fs.updateDoc(pdoc(MP.code, CLOUD.user.uid), { ready: !me.ready }).catch(() => {}); }
 function mpCopyLink() { const u = mpLink(); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('초대 링크를 복사했어요'), () => toast(u)); }
@@ -139,10 +148,24 @@ function mpAuthChanged() {
   if (MP.pending && CLOUD.user && !MP.code) { const c = MP.pending; MP.pending = ''; openMulti(); mpJoin(c); }
   else if (MP.pending && !CLOUD.user && CLOUD.on && !isShown('#mp')) openMulti();
 }
-function mpRender() {
+function mpSig() {
+  const R = MP.room || {}, u = CLOUD.user;
+  return JSON.stringify([MP.code, MP.phase, MP.pick, MP.joining, MP.listing, MP.roomsErr, MP.rtErr, MP.giveArm, MP.pvOff, !!(MP.lib), (MP.lib || []).length,
+    u && u.uid, CLOUD.on, S.preview, R.hostUid, R.song, R.startAt, R.state,
+    MP.players.map(p => [p.uid, p.name, p.ready, p.chartId, p.chartLabel, (p.keys || []).length, mpActive(p)]),
+    (MP.rooms || []).map(r => [r.code, r.n, r.R.song && r.R.song.key, r.R.startAt])]);
+}
+function mpRender(force) {
   const root = $('#mp'); if (!root || !isShown('#mp')) return;
-  root.innerHTML = '';
-  root.append(MP.code && MP.room ? (MP.phase === 'result' ? mpResultView() : mpRoomView()) : mpEntryView());
+  // 하트비트·RTC 같은 잡음으로 같은 내용을 다시 그리면 표지가 깜빡이고 스크롤이 튀어서, 바뀐 게 없으면 건너뛴다
+  const sig = MP.phase === 'result' ? '' : mpSig();
+  if (!force && sig && sig === MP.sig && root.firstChild) return;
+  MP.sig = sig;
+  const view = MP.code && MP.room ? (MP.phase === 'result' ? mpResultView() : mpRoomView()) : mpEntryView();
+  const sc = $$('.mp-plist, .mp-rooms, .mp-body', root).map(e => e.scrollTop);
+  root.innerHTML = ''; root.append(view);
+  mpPaintJackets(root);
+  $$('.mp-plist, .mp-rooms, .mp-body', root).forEach((e, i) => { if (sc[i]) e.scrollTop = sc[i]; });
 }
 function mpHead(title, right) {
   return h('header', { class: 'opt-head mp-head' }, h('div', { class: 'gp-title' }, h('span', { class: 'gi' }, '◈'), title), h('div', { style: { flex: 1 } }), right);
@@ -200,13 +223,18 @@ const _gm = () => new Map(buildGroups().map(g => [g.gid, g]));
 function mpGroupOf(key) { const e = (MP.lib || []).find(x => x.key === key); return e ? (_gm().get(e.gid) || null) : null; }
 function mpPaintJackets(root) {
   const gm = _gm(), one = el => { const g = gm.get(el.dataset.jg); if (g) groupImg(g).then(u => paintImg(el, u)); };
+  // 이미 읽어 둔 표지는 바로 칠해서 다시 그려도 깜빡이지 않게 (나머지만 보일 때 비동기로)
+  const todo = [];
+  $$('[data-jg]', root).forEach(el => { const k = el.dataset.jg; if (!k) return; if (IMG.has(k)) paintImg(el, IMG.get(k)); else todo.push(el); });
+  if (!todo.length) return;
   const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); one(e.target); } }), { root: null, rootMargin: '200px' }) : null;
-  $$('[data-jg]', root).forEach(el => { if (!el.dataset.jg) return; if (io) io.observe(el); else one(el); });
+  todo.forEach(el => { if (io) io.observe(el); else one(el); });
 }
 function mpSetBg(grp) {
   const root = $('#mp'); if (!root) return;
   if (!grp) { root.classList.remove('hasbg'); return; }
-  groupImg(grp).then(u => { if (u) { root.style.setProperty('--bgimg', 'url("' + u + '")'); root.classList.add('hasbg'); } else root.classList.remove('hasbg'); });
+  const put = u => { if (u) { const v = 'url("' + u + '")'; if (root.style.getPropertyValue('--bgimg') !== v) root.style.setProperty('--bgimg', v); root.classList.add('hasbg'); } else root.classList.remove('hasbg'); };
+  if (IMG.has(grp.gid)) put(IMG.get(grp.gid)); else groupImg(grp).then(put);
 }
 function mpPvToggle(g) { if (PV.playing && PV.gid === g.gid) { previewStop(); MP.pvOff = g.gid; } else { MP.pvOff = ''; previewForce(g); } }
 const mpHue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
@@ -220,7 +248,8 @@ function mpRoomView() {
       h('div', { class: 'av' }, (p.name || '?').slice(0, 1).toUpperCase()),
       h('div', { class: 'pi' }, h('b', null, p.name, p.uid === host ? h('i', { class: 'crown' }, '방장') : null),
         h('small', null, !song ? '곡 선택 대기' : has ? (p.chartLabel || '난이도 선택 중') : '이 곡이 없어요')),
-      h('div', { class: 'st' }, h('em', { class: rd ? 'rd' : has === false ? 'no' : '' }, has === false ? '곡 없음' : p.ready ? 'READY' : '대기')));
+      h('div', { class: 'st' }, h('em', { class: rd ? 'rd' : has === false ? 'no' : '' }, has === false ? '곡 없음' : p.ready ? 'READY' : '대기'),
+        isHost && p.uid !== CLOUD.user.uid ? h('button', { class: 'mp-give' + (MP.giveArm === p.uid ? ' arm' : ''), onclick: () => mpGiveHost(p) }, MP.giveArm === p.uid ? '정말 넘길까요?' : '방장 넘기기') : null));
   });
   const grp = song ? mpGroupOf(song.key) : null;
   mpSetBg(grp);
