@@ -4,7 +4,7 @@ html{--th:195;--a1:#00a8e0;--a2:#33c8ff;--a3:#66d6ff;--a4:#99e4ff;--a5:#5a6bff;-
 html,body{margin:0;height:100%;overflow:hidden;background:var(--d5);color:#fff;font-family:var(--ff);touch-action:none;user-select:none;-webkit-user-select:none}
 button,input,select,textarea{font:inherit}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
-kbd{font:600 10px/1 ui-monospace,monospace;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:4px;padding:3px 5px;margin:0 2px;color:#fff}
+kbd{font:700 10px/1 var(--ff);background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:4px;padding:3px 5px;margin:0 2px;color:#fff}
 .hidden{display:none!important}
 .screen{position:fixed;inset:0}
 .btn{padding:9px 16px;border-radius:8px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);font-weight:600;font-size:13px}

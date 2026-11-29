@@ -2,6 +2,7 @@
 /* ===== 멀티플레이 1단계: 방 만들기 · 입장 · 곡 보유 확인 · 난이도 선택 · 레디 =====
    곡 파일은 절대 올리지 않아요. 방에는 곡 이름과 '음원 지문(해시)' 목록만 올라가고,
    같은 곡인지는 음원 해시로 비교해서 난이도·키 수가 달라도 같은 곡이면 함께 할 수 있어요. */
+const MP_SID = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);   // 이 탭/기기만의 번호: 같은 계정이 다른 기기로 들어왔는지 구분
 const MP = { code: '', room: null, players: [], unsub: [], hb: 0, lib: null, libP: null, pick: false, prevSong: undefined, lastBeat: 0, pending: '', joining: false };
 const MP_MAX = 4, MP_STALE = 240000, MP_BEAT = 90000, MP_TTL = 6 * 3600 * 1000;   // 하트비트 90초(비용 절감), 4분 넘게 소식 없으면 이탈로 간주
 try { MP.pending = (new URLSearchParams(location.search).get('room') || '').replace(/\D/g, '').slice(0, 4); } catch (e) {}
@@ -78,34 +79,47 @@ async function mpJoin(code) {
     const act = ps.docs.map(d => d.data()).filter(mpActive);
     if (!act.length) { try { await fs.deleteDoc(rdoc(code)); } catch (e) {} throw new Error('이미 닫힌 방이에요'); }   // 아무도 없는 방(찌꺼기)은 입장 불가 + 정리 시도
     if (act.length >= MP_MAX && !act.some(p => p.uid === CLOUD.user.uid)) throw new Error('방이 가득 찼어요 (' + MP_MAX + '명)');
+    const mine = ps.docs.map(d => d.data()).find(p => p.uid === CLOUD.user.uid), R0 = snap.data();
+    if (mine && mine.sid && mine.sid !== MP_SID && mine.pl && R0.round && mine.plRd === R0.round && Date.now() - (mine.lastSeen || 0) < MP_BEAT * 1.5) throw new Error('이 계정이 다른 기기에서 지금 플레이 중이에요. 끝난 뒤에 들어와 주세요');
     await mpEnter(code);
   } catch (e) { toast(e.code === 'permission-denied' ? '방에 들어갈 권한이 없어요 (Firestore 규칙 확인)' : (e.message || '입장하지 못했어요')); }
   MP.joining = false; mpRender();
 }
 async function mpEnter(code) {
   const { fs } = fb(), uid = CLOUD.user.uid;
-  await fs.setDoc(pdoc(code, uid), { uid, name: myName(), joinedAt: Date.now(), lastSeen: Date.now(), ready: false, chartId: '', chartLabel: '', expireAt: expireAt(), keys: MP.lib.map(x => x.key) });
+  await fs.setDoc(pdoc(code, uid), { uid, name: myName(), joinedAt: Date.now(), lastSeen: Date.now(), ready: false, chartId: '', chartLabel: '', sid: MP_SID, expireAt: expireAt(), keys: MP.lib.map(x => x.key) });
   MP.code = code; MP.room = null; MP.players = []; MP.prevSong = undefined; MP.pick = false;
   MP.unsub = [
     fs.onSnapshot(rdoc(code), s => { if (MP.code !== code) return; if (!s.exists()) { mpCleanup(); toast('방이 닫혔어요'); mpRender(); return; } const nr = s.data(); if (MP.room && MP.room.hostUid !== nr.hostUid && CLOUD.user && nr.hostUid === CLOUD.user.uid) toast('이제 내가 방장이에요'); MP.giveArm = ''; MP.room = nr; mpSync(); }),
-    fs.onSnapshot(fs.collection(fb().db, 'rooms', code, 'players'), s => { if (MP.code !== code) return; MP.players = s.docs.map(d => d.data()).sort((a, b) => a.joinedAt - b.joinedAt); mpSync(); })
+    fs.onSnapshot(fs.collection(fb().db, 'rooms', code, 'players'), s => { if (MP.code !== code) return; MP.players = s.docs.map(d => d.data()).sort((a, b) => a.joinedAt - b.joinedAt); const m0 = MP.players.find(p => p.uid === uid); if (m0 && m0.sid && m0.sid !== MP_SID) return mpTakenOver(); mpSync(); })
   ];
   clearInterval(MP.hb);
   MP.hb = setInterval(() => { if (!MP.code) return; if (document.hidden && Date.now() - MP.lastBeat < MP_BEAT * 2) return; MP.lastBeat = Date.now(); fs.updateDoc(pdoc(MP.code, uid), { lastSeen: Date.now(), expireAt: expireAt() }).catch(() => {}); if (mpIsHost()) fs.updateDoc(rdoc(MP.code), { updatedAt: Date.now(), expireAt: expireAt() }).catch(() => {}); }, MP_BEAT);
   try { history.replaceState(null, '', location.pathname + '?room=' + code); } catch (e) {}
   mpListenLive();
 }
+/* 같은 계정이 다른 기기로 이 방에 들어와서 내 자리를 넘겨받음 → 서버 데이터(참가자 문서·실시간 기록)는 건드리지 않고 이 기기만 조용히 빠짐 */
+function mpTakenOver() {
+  const uid = CLOUD.user && CLOUD.user.uid;
+  try { if (MP.rt && MP.rt.onDisconnect && uid) MP.rt.onDisconnect(liveRef(MP.rt, uid)).cancel(); } catch (e) {}
+  if (typeof G !== 'undefined' && G && G.mp) { try { teardown(); } catch (e) {} try { mpHudShow(false); } catch (e) {} show('#ovPause', false); show('#game', false); show('#mp'); }
+  if (typeof previewStop === 'function') previewStop();
+  mpCleanup(); mpRender(); toast('같은 계정이 다른 기기에서 방에 들어와서 이 기기는 방에서 나왔어요');
+  if (isShown('#mp')) mpListRooms(true);
+}
 function mpCleanup() { if (typeof rtcCloseAll === 'function') rtcCloseAll(); if (typeof mpStopLive === 'function') mpStopLive(); MP.unsub.forEach(u => { try { u(); } catch (e) {} }); MP.unsub = []; clearInterval(MP.hb); MP.code = ''; MP.room = null; MP.players = []; MP.pick = false; try { history.replaceState(null, '', location.pathname); } catch (e) {} }
 async function mpLeave() {
   const code = MP.code, uid = CLOUD.user && CLOUD.user.uid; if (!code) return;
   const others = MP.players.filter(p => p.uid !== uid && mpActive(p));
   if (typeof previewStop === 'function') previewStop();
+  const m0 = mpMe(), stolen = !!(m0 && m0.sid && m0.sid !== MP_SID);   // 이미 다른 기기가 내 자리를 넘겨받았다면 서버 데이터는 건드리지 않음
   mpCleanup(); mpRender();
+  if (stolen) { if (isShown('#mp')) mpListRooms(true); return; }
   if (typeof mpClearLive === 'function') mpClearLive(code, uid);
   try { const { fs } = fb(); await fs.deleteDoc(pdoc(code, uid)); if (!others.length) await fs.deleteDoc(rdoc(code)); } catch (e) {}
   if (isShown('#mp')) mpListRooms(true);
 }
-window.addEventListener('pagehide', () => { if (MP.code && CLOUD.user) { try { const { fs } = fb(), code = MP.code, uid = CLOUD.user.uid, alone = !MP.players.some(p => p.uid !== uid && mpActive(p)); fs.deleteDoc(pdoc(code, uid)); if (alone) fs.deleteDoc(rdoc(code)); if (typeof mpClearLive === 'function') mpClearLive(code, uid); } catch (e) {} } });
+window.addEventListener('pagehide', () => { const m0 = mpMe(); if (MP.code && CLOUD.user && !(m0 && m0.sid && m0.sid !== MP_SID)) { try { const { fs } = fb(), code = MP.code, uid = CLOUD.user.uid, alone = !MP.players.some(p => p.uid !== uid && mpActive(p)); fs.deleteDoc(pdoc(code, uid)); if (alone) fs.deleteDoc(rdoc(code)); if (typeof mpClearLive === 'function') mpClearLive(code, uid); } catch (e) {} } });
 
 /* 서버 상태가 바뀔 때마다: 방장 승계 · 곡 변경 시 내 상태 초기화 · 내 난이도 자동 선택 */
 function mpSync() {
