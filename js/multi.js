@@ -88,9 +88,10 @@ async function mpLeave() {
   const code = MP.code, uid = CLOUD.user && CLOUD.user.uid; if (!code) return;
   const others = MP.players.filter(p => p.uid !== uid && mpActive(p));
   mpCleanup(); mpRender();
-  try { const { fs } = fb(); if (!others.length) await fs.deleteDoc(rdoc(code)); await fs.deleteDoc(pdoc(code, uid)); } catch (e) {}
+  if (typeof mpClearLive === 'function') mpClearLive(code, uid);
+  try { const { fs } = fb(); await fs.deleteDoc(pdoc(code, uid)); if (!others.length) await fs.deleteDoc(rdoc(code)); } catch (e) {}
 }
-window.addEventListener('pagehide', () => { if (MP.code && CLOUD.user) { try { fb().fs.deleteDoc(pdoc(MP.code, CLOUD.user.uid)); } catch (e) {} } });
+window.addEventListener('pagehide', () => { if (MP.code && CLOUD.user) { try { const { fs } = fb(), code = MP.code, uid = CLOUD.user.uid, alone = !MP.players.some(p => p.uid !== uid && mpActive(p)); fs.deleteDoc(pdoc(code, uid)); if (alone) fs.deleteDoc(rdoc(code)); if (typeof mpClearLive === 'function') mpClearLive(code, uid); } catch (e) {} } });
 
 /* 서버 상태가 바뀔 때마다: 방장 승계 · 곡 변경 시 내 상태 초기화 · 내 난이도 자동 선택 */
 function mpSync() {

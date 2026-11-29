@@ -16,7 +16,7 @@ function mpRt() {
     const m = await import('https://www.gstatic.com/firebasejs/' + FB_VER + '/firebase-database.js');
     const db = m.getDatabase(CLOUD.fb.app.getApp(), cfg.databaseURL);
     m.onValue(m.ref(db, '.info/serverTimeOffset'), s => { MP.off = s.val() || 0; });
-    MP.rt = { db, ref: m.ref, set: m.set, onValue: m.onValue }; return MP.rt;
+    MP.rt = { db, ref: m.ref, set: m.set, onValue: m.onValue, remove: m.remove, onDisconnect: m.onDisconnect }; return MP.rt;
   })().catch(e => { MP.rtP = null; throw e; });
   return MP.rtP;
 }
@@ -26,6 +26,12 @@ async function mpListenLive() {
   try { const rt = await mpRt(); if (!MP.code || MP.liveUnsub) return; MP.liveUnsub = rt.onValue(liveRef(rt), s => { MP.live = s.val() || {}; mpLiveChanged(); }); } catch (e) { MP.rtErr = e.message || String(e); mpRender(); }
 }
 function mpStopLive() { if (MP.liveUnsub) { try { MP.liveUnsub(); } catch (e) {} } MP.liveUnsub = null; MP.live = {}; clearInterval(MP.tick); MP.round = undefined; MP.phase = 'room'; }
+/* 내 실시간 점수 지우기 (방 나갈 때) + 연결이 끊기면 서버가 알아서 지우도록 예약 */
+function mpClearLive(code, uid) {
+  if (!code || !uid || !MP.rt || !MP.rt.remove) return Promise.resolve();
+  try { return Promise.resolve(MP.rt.remove(MP.rt.ref(MP.rt.db, 'live/' + code + '/' + uid))).catch(() => {}); } catch (e) { return Promise.resolve(); }
+}
+function mpArmDisconnect(rt, uid) { try { if (rt.onDisconnect) rt.onDisconnect(liveRef(rt, uid)).remove(); } catch (e) {} }
 let liveTimer = 0;
 function mpLiveChanged() { if (liveTimer) return; liveTimer = setTimeout(() => { liveTimer = 0; mpHudRender(); if (isShown('#mp')) mpRender(); }, 150); }
 
@@ -53,6 +59,7 @@ async function mpBeginRound(c) {
   MP.phase = 'play'; MP.lastSig = ''; MP.lastPush = 0; MP.pick = false;
   fb().fs.updateDoc(pdoc(MP.code, uid), { ready: false }).catch(() => {});      // 결과 화면에 머무는 사람이 다음 라운드에 끌려 들어가지 않게
   rt.set(liveRef(rt, uid), { sc: 0, cb: 0, mc: 0, pg: 0, dn: 0, nm: myName(), lb: chartLabel(c), rd: cr.n, ts: mpNow() }).catch(() => {});
+  mpArmDisconnect(rt, uid);
   show('#mp', false); show('#home', false); show('#select', false);
   startSong(c, { mp: { startAt: cr.startAt, round: cr.n, code: MP.code } });
 }
