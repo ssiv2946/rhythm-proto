@@ -42,10 +42,11 @@ function mpRound() {
   const R = MP.room; if (!R || !R.round || !R.startAt || typeof mpNow !== 'function') return null;
   const now = mpNow(), parts = R.parts || [], len = ((R.song && R.song.len) || 240) * 1000;
   if (now > R.startAt + len + 25000) return null;
-  const rows = parts.map(uid => { const l = (MP.live || {})[uid]; return l && l.rd === R.round ? l : null; });
-  const fin = l => l.dn || now - (l.ts || 0) > MP_STALE_LIVE;
-  if (rows.length && rows.every(l => l && fin(l))) return null;
-  return { parts, countdown: now < R.startAt, done: rows.filter(l => l && fin(l)).length };
+  if (now < R.startAt) return { parts, countdown: true, done: 0 };
+  // 새로고침해도 맞도록 실시간 기록이 아니라 참가자 문서의 pl(플레이 중) 표시로 판단: 라운드가 시작되면 true, 끝·포기하면 false
+  const busy = MP.players.filter(p => mpActive(p) && p.pl && p.plRd === R.round && parts.includes(p.uid));
+  if (!busy.length) return null;
+  return { parts, countdown: false, done: parts.length - busy.length };
 }
 const mpIsHost = () => !!CLOUD.user && mpHostUid() === CLOUD.user.uid;
 const mpHas = (p, key) => !!key && (p.keys || []).includes(key);
@@ -162,7 +163,7 @@ function mpSig() {
   const R = MP.room || {}, u = CLOUD.user;
   return JSON.stringify([MP.code, MP.phase, MP.pick, MP.joining, MP.listing, MP.roomsErr, MP.rtErr, MP.giveArm, MP.pvOff, !!(MP.lib), (MP.lib || []).length,
     u && u.uid, CLOUD.on, S.preview, R.hostUid, R.song, R.startAt, R.state,
-    MP.players.map(p => [p.uid, p.name, p.ready, p.chartId, p.chartLabel, (p.keys || []).length, mpActive(p)]), (() => { const r = mpRound(); return r ? [1, r.countdown, r.done] : 0; })(), R.round,
+    MP.players.map(p => [p.uid, p.name, p.ready, p.chartId, p.chartLabel, (p.keys || []).length, mpActive(p), !!p.pl, p.plRd]), (() => { const r = mpRound(); return r ? [1, r.countdown, r.done] : 0; })(), R.round,
     (MP.rooms || []).map(r => [r.code, r.n, r.R.song && r.R.song.key, r.R.startAt])]);
 }
 function mpRender(force) {
@@ -190,7 +191,7 @@ async function mpListRooms(force) {
     const qs = await fs.getDocs(fs.query(fs.collection(db, 'rooms'), fs.where('updatedAt', '>', Date.now() - MP_STALE), fs.orderBy('updatedAt', 'desc'), fs.limit(12)));
     const out = await Promise.all(qs.docs.map(async d => {
       const R = d.data(), ps = await fs.getDocs(fs.collection(db, 'rooms', d.id, 'players')), act = ps.docs.map(x => x.data()).filter(mpActive);
-      return act.length ? { code: d.id, R, n: act.length, names: act.map(p => p.name) } : null;
+      return act.length ? { code: d.id, R, n: act.length, names: act.map(p => p.name), pl: act.some(p => p.pl && p.plRd === R.round) } : null;
     }));
     MP.rooms = out.filter(Boolean).sort((a, b) => (b.R.updatedAt || 0) - (a.R.updatedAt || 0));
   } catch (e) { MP.rooms = MP.rooms || []; MP.roomsErr = e.code === 'permission-denied' ? '방 목록을 볼 권한이 없어요 (Firestore 규칙)' : '방 목록을 불러오지 못했어요'; }
@@ -199,8 +200,8 @@ async function mpListRooms(force) {
 const mpPlaying = R => !!(R.startAt && Date.now() - R.startAt < ((R.song && R.song.len) || 240) * 1000 + 25000);
 function mpRoomList() {
   const rooms = MP.rooms || [], gm = rooms.length ? _gm() : null;
-  const cards = rooms.map(({ code, R, n }) => {
-    const song = R.song, full = n >= MP_MAX, g = song ? mpGroupOf(song.key) : null, play = mpPlaying(R);
+  const cards = rooms.map(({ code, R, n, pl }) => {
+    const song = R.song, full = n >= MP_MAX, g = song ? mpGroupOf(song.key) : null, play = !!pl && mpPlaying(R);
     const st = full ? ['×', 'FULL'] : play ? ['P', 'PLAYING'] : ['F', 'OPEN'];
     return h('button', { class: 'mp-rm' + (full ? ' full' : '') + (play ? ' play' : ''), style: '--rh:' + mpHue(code), disabled: MP.joining || full, onclick: () => mpJoin(code) },
       h('div', { class: 'rm-jbg', 'data-jg': g ? g.gid : '' }),
@@ -259,7 +260,7 @@ function mpRoomView() {
   const act = MP.players.filter(mpActive), round = mpRound();
   clearTimeout(MP.rndT); if (round) MP.rndT = setTimeout(() => mpRender(), 3000);   // 진행 중인 동안은 끝났는지 주기적으로 확인
   const rows = act.map((p, i) => {
-    const has = song ? mpHas(p, song.key) : null, hostP = p.uid === host, inR = !!round && round.parts.includes(p.uid), lv = inR && (MP.live || {})[p.uid], busy = inR && !(lv && lv.rd === R.round && (lv.dn || mpNow() - (lv.ts || 0) > MP_STALE_LIVE)), rd = !busy && !!p.ready && has !== false;
+    const has = song ? mpHas(p, song.key) : null, hostP = p.uid === host, busy = !!round && !!p.pl && p.plRd === R.round, rd = !busy && !!p.ready && has !== false;
     return h('div', { class: 'mp-pl' + (p.uid === CLOUD.user.uid ? ' me' : '') + (rd ? ' rdy' : '') + (busy ? ' busy' : '') + (has === false ? ' miss' : '') + (hostP ? ' host' : ''), style: '--ph:' + mpHue(p.uid) },
       h('span', { class: 'pl-no' }, 'P' + (i + 1)),
       hostP ? h('i', { class: 'crown' }, mpCrown(), '방장') : null,

@@ -63,7 +63,7 @@ function mpCheckRound() {
 async function mpBeginRound(c) {
   const rt = await mpRt(), cr = MP.curRound, uid = CLOUD.user.uid;
   MP.phase = 'play'; MP.lastSig = ''; MP.lastPush = 0; MP.pick = false;
-  fb().fs.updateDoc(pdoc(MP.code, uid), { ready: false }).catch(() => {});      // 결과 화면에 머무는 사람이 다음 라운드에 끌려 들어가지 않게
+  fb().fs.updateDoc(pdoc(MP.code, uid), { ready: false, pl: true, plRd: cr.n }).catch(() => {});      // 결과 화면에 머무는 사람이 다음 라운드에 끌려 들어가지 않게 + 플레이 중 표시
   const rec0 = { sc: 0, cb: 0, mc: 0, pg: 0, dn: 0, nm: myName(), lb: chartLabel(c), rd: cr.n, rn: S.random || 'none', ev: '', ts: mpNow() };
   rt.set(liveRef(rt, uid), rec0).catch(() => {}); mpLiveIn(uid, rec0); rtcBroadcast(rec0);
   mpArmDisconnect(rt, uid);
@@ -108,6 +108,7 @@ function mpOnFinish(res, g, forfeit) {
   const uid = CLOUD.user.uid;
   const recF = { sc: res.score, cb: 0, mc: res.maxCombo, pg: 100, dn: 1, ff: forfeit ? 1 : 0, rate: Math.round(res.rate * 100) / 100, gr: res.grade, cn: res.total, pf: !forfeit && res.perfect ? 1 : 0, fc: !forfeit && res.full ? 1 : 0, nm: myName(), lb: chartLabel(g.chart), rd: g.mp.round, ts: mpNow() };
   mpLiveIn(uid, recF, true); rtcBroadcast(recF); mpRt().then(rt => rt.set(liveRef(rt, uid), recF)).catch(() => {});   // 결과는 서버에도 반드시 남김
+  try { fb().fs.updateDoc(pdoc(MP.code, uid), { pl: false }).catch(() => {}); } catch (e) {}      // 플레이 끝 (방 목록·로비의 '플레이 중' 해제)
   MP.phase = 'result'; show('#mp'); mpRender();
 }
 function mpBackToRoom() { MP.phase = 'room'; mpRender(); }
