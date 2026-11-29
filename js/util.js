@@ -1,4 +1,5 @@
 'use strict';
+const FF = '"Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif';   // 캔버스 글자용 (CSS의 --ff와 같은 순서)
 /* ===== 공용 유틸 ===== */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -43,3 +44,6 @@ function KEYLABEL(code) {
   return code;
 }
 const pad7 = n => String(Math.max(0, Math.round(n))).padStart(7, '0');
+
+/* 웹폰트(Pretendard)는 쓰는 글자만 조각으로 내려받아서, 캔버스에 처음 그릴 때 아직 안 와 있을 수 있어요 → 미리 불러 두고 도착하면 다시 그리게 */
+try { if (document.fonts && document.fonts.load) { const t = '0123456789%.COMBOREADYPERFECTGREATGOODMISS콤보판정점수결과'; Promise.all(['400', '700', '800', '900'].map(w => document.fonts.load(w + ' 16px "Pretendard Variable"', t))).catch(() => {}); } } catch (e) {}

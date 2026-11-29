@@ -251,7 +251,7 @@ function loop(ts) {
   const t = g.paused ? g.pauseT : nowT();
   if (!g.paused && !g.ended) update(t);
   if (G) { c2.setTransform(dpr, 0, 0, dpr, 0, 0); drawPlayfield(c2, Wd, Hd, G, t, {}); if (DBG && G.dbg) { c2.fillStyle = '#fff'; c2.font = '600 12px monospace'; c2.textAlign = 'left'; c2.textBaseline = 'top'; G.dbg.forEach((t, i) => c2.fillText(t, 10, 90 + i * 15)); }
-  if (G && S.showFps) { c2.fillStyle = '#7dff9b'; c2.font = '700 13px system-ui'; c2.textAlign = 'left'; c2.textBaseline = 'bottom'; c2.fillText(fpsShow + ' FPS', 10, Hd - 8); } }
+  if (G && S.showFps) { c2.fillStyle = '#7dff9b'; c2.font = '700 13px ' + FF; c2.textAlign = 'left'; c2.textBaseline = 'bottom'; c2.fillText(fpsShow + ' FPS', 10, Hd - 8); } }
   if (G && !G.ended) requestAnimationFrame(loop);
 }
 
@@ -482,9 +482,9 @@ function drawPlayfield(c, W, H, g, t, opt) {
   drawIndicators(c, W, H, g, L0, now);
   if (!opt.preview) {
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    if (g.count) { c.fillStyle = '#fff'; c.font = '900 ' + Math.round(clamp(u * 18, 70, 150)) + 'px system-ui'; c.fillText(g.count, W / 2, H * 0.45); }
-    else if (t < -300) { c.fillStyle = 'rgba(255,255,255,0.8)'; c.font = '800 ' + Math.round(clamp(u * 5, 26, 52)) + 'px system-ui'; c.fillText('READY', W / 2, H * 0.42); }
-    if (now - g.speedPop < 1100) { c.globalAlpha = clamp(1 - (now - g.speedPop - 700) / 400, 0, 1); c.fillStyle = '#fff'; c.font = '800 ' + Math.round(clamp(u * 4, 20, 36)) + 'px system-ui'; c.fillText('SPEED ' + S.speed.toFixed(1), W / 2, H * 0.14); c.globalAlpha = 1; }
+    if (g.count) { c.fillStyle = '#fff'; c.font = '900 ' + Math.round(clamp(u * 18, 70, 150)) + 'px ' + FF; c.fillText(g.count, W / 2, H * 0.45); }
+    else if (t < -300) { c.fillStyle = 'rgba(255,255,255,0.8)'; c.font = '800 ' + Math.round(clamp(u * 5, 26, 52)) + 'px ' + FF; c.fillText('READY', W / 2, H * 0.42); }
+    if (now - g.speedPop < 1100) { c.globalAlpha = clamp(1 - (now - g.speedPop - 700) / 400, 0, 1); c.fillStyle = '#fff'; c.font = '800 ' + Math.round(clamp(u * 4, 20, 36)) + 'px ' + FF; c.fillText('SPEED ' + S.speed.toFixed(1), W / 2, H * 0.14); c.globalAlpha = 1; }
   }
 }
 
@@ -492,11 +492,11 @@ function drawHUD(c, W, H, g, t, L0, now) {
   const { u } = L0, dur = g.buf.duration * 1000, prog = clamp(t / dur, 0, 1);
   c.fillStyle = 'rgba(255,255,255,0.1)'; c.fillRect(0, 0, W, 4); c.fillStyle = TH.ac; c.fillRect(0, 0, W * prog, 4);
   const score = g.total ? g.sumPct / g.total * 10000 : 0;
-  c.textBaseline = 'top'; c.textAlign = 'right'; c.fillStyle = '#fff'; c.font = '800 ' + Math.round(clamp(u * 4.2, 20, 40)) + 'px system-ui';
+  c.textBaseline = 'top'; c.textAlign = 'right'; c.fillStyle = '#fff'; c.font = '800 ' + Math.round(clamp(u * 4.2, 20, 40)) + 'px ' + FF;
   c.fillText(pad7(score), W - 14, 14);
-  c.fillStyle = 'rgba(255,255,255,0.6)'; c.font = '600 ' + Math.round(clamp(u * 2.4, 12, 18)) + 'px system-ui';
+  c.fillStyle = 'rgba(255,255,255,0.6)'; c.font = '600 ' + Math.round(clamp(u * 2.4, 12, 18)) + 'px ' + FF;
   c.fillText((g.done ? g.sumPct / g.done : 100).toFixed(2) + '%', W - 14, 14 + clamp(u * 4.8, 24, 46));
-  c.textAlign = 'left'; c.fillStyle = 'rgba(255,255,255,0.45)'; c.font = '600 ' + Math.round(clamp(u * 2.3, 11, 16)) + 'px system-ui';
+  c.textAlign = 'left'; c.fillStyle = 'rgba(255,255,255,0.45)'; c.font = '600 ' + Math.round(clamp(u * 2.3, 11, 16)) + 'px ' + FF;
   c.fillText(g.chart.title + '  [' + g.chart.version + ']', 14, 18);
 }
 
@@ -507,8 +507,8 @@ function drawIndicators(c, W, H, g, L0, now) {
   if (g.combo >= 2) {
     const age = now - g.comboT, sc = S.comboAnim === 'new' ? 1 + Math.max(0, 0.25 * (1 - age / 120)) : 1;
     c.save(); c.translate(cx, H - yc * s); c.scale(sc, sc); c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillStyle = 'rgba(255,255,255,0.92)'; c.font = '900 ' + Math.round(clamp(u * 9, 36, 90)) + 'px system-ui'; c.fillText(g.combo, 0, 0);
-    c.fillStyle = 'rgba(255,255,255,0.5)'; c.font = '700 ' + Math.round(clamp(u * 2.6, 11, 20)) + 'px system-ui'; c.fillText('COMBO', 0, clamp(u * 5.4, 26, 52));
+    c.fillStyle = 'rgba(255,255,255,0.92)'; c.font = '900 ' + Math.round(clamp(u * 9, 36, 90)) + 'px ' + FF; c.fillText(g.combo, 0, 0);
+    c.fillStyle = 'rgba(255,255,255,0.5)'; c.font = '700 ' + Math.round(clamp(u * 2.6, 11, 20)) + 'px ' + FF; c.fillText('COMBO', 0, clamp(u * 5.4, 26, 52));
     c.restore();
   }
   // 판정
@@ -516,11 +516,11 @@ function drawIndicators(c, W, H, g, L0, now) {
   if (p && now - p.t < 520) {
     const age = now - p.t, a = age < 380 ? 1 : 1 - (age - 380) / 140, sc = S.judgeAnim === 'new' ? 1 + Math.max(0, 0.18 * (1 - age / 100)) : 1;
     c.save(); c.globalAlpha = a; c.translate(cx, H - S.judgeTY * s); c.scale(sc, sc); c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillStyle = judgeColor(p.j); c.font = '900 ' + Math.round(clamp(u * 4, 18, 40)) + 'px system-ui';
+    c.fillStyle = judgeColor(p.j); c.font = '900 ' + Math.round(clamp(u * 4, 18, 40)) + 'px ' + FF;
     c.fillText(p.j.brk ? 'BREAK' : 'MAX ' + Math.round(p.j.pct) + '%', 0, 0); c.restore();
     // EARLY / LATE 문자
     if ((S.elMode === 'text' || S.elMode === 'both') && !p.j.brk && p.dt && Math.abs(p.dt) > S.elThresh) {
-      c.save(); c.globalAlpha = a; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 ' + Math.round(clamp(u * 2.3, 11, 17)) + 'px system-ui';
+      c.save(); c.globalAlpha = a; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 ' + Math.round(clamp(u * 2.3, 11, 17)) + 'px ' + FF;
       c.fillStyle = p.dt < 0 ? '#6ab7ff' : '#ff9aa8'; c.fillText(p.dt < 0 ? 'EARLY' : 'LATE', cx, H - S.judgeTY * s + clamp(u * 3.6, 18, 32)); c.restore();
     }
   }
@@ -529,7 +529,7 @@ function drawIndicators(c, W, H, g, L0, now) {
     const w = Math.min(pw * 0.8, 360 * Math.max(s, 0.6)), y = H - S.elY * s, range = winMs();
     c.save(); c.fillStyle = 'rgba(255,255,255,0.16)'; c.fillRect(cx - w / 2, y - 2, w, 4);
     c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(cx - 1, y - 9, 2, 18);
-    c.font = '700 ' + Math.round(clamp(u * 1.8, 9, 13)) + 'px system-ui'; c.textBaseline = 'middle'; c.textAlign = 'right'; c.fillStyle = '#6ab7ff'; c.fillText('EARLY', cx - w / 2 - 6, y);
+    c.font = '700 ' + Math.round(clamp(u * 1.8, 9, 13)) + 'px ' + FF; c.textBaseline = 'middle'; c.textAlign = 'right'; c.fillStyle = '#6ab7ff'; c.fillText('EARLY', cx - w / 2 - 6, y);
     c.textAlign = 'left'; c.fillStyle = '#ff9aa8'; c.fillText('LATE', cx + w / 2 + 6, y);
     for (const hit of g.hits) {
       const age = now - hit.t; if (age > 1500) continue;
@@ -543,16 +543,16 @@ function drawIndicators(c, W, H, g, L0, now) {
   const cnt = g.counts, c100 = cnt[0], mid = cnt.slice(1, 11).reduce((a, b) => a + b, 0), brk = cnt[11];
   const y = H - S.trackerY * s, fs = Math.round(clamp(u * 2.6, 12, 19));
   c.save(); c.textBaseline = 'middle'; c.textAlign = 'center';
-  const accTxt = () => { c.fillStyle = '#fff'; c.font = '800 ' + Math.round(fs * 1.3) + 'px system-ui'; c.fillText(rate.toFixed(2) + '%', cx, y); };
-  const judTxt = (yy) => { c.font = '700 ' + fs + 'px system-ui'; c.fillStyle = '#ffe066'; c.textAlign = 'right'; c.fillText('MAX100% ' + c100, cx - 8, yy); c.textAlign = 'center'; c.fillStyle = '#ff9aa8'; c.fillText('·', cx, yy); c.textAlign = 'left'; c.fillStyle = '#ff6f8a'; c.fillText('90~1% ' + mid + '   BREAK ' + brk, cx + 8, yy); };
+  const accTxt = () => { c.fillStyle = '#fff'; c.font = '800 ' + Math.round(fs * 1.3) + 'px ' + FF; c.fillText(rate.toFixed(2) + '%', cx, y); };
+  const judTxt = (yy) => { c.font = '700 ' + fs + 'px ' + FF; c.fillStyle = '#ffe066'; c.textAlign = 'right'; c.fillText('MAX100% ' + c100, cx - 8, yy); c.textAlign = 'center'; c.fillStyle = '#ff9aa8'; c.fillText('·', cx, yy); c.textAlign = 'left'; c.fillStyle = '#ff6f8a'; c.fillText('90~1% ' + mid + '   BREAK ' + brk, cx + 8, yy); };
   if (m === 'in-acc' || m === 'both') accTxt();
   if (m === 'in-judge') judTxt(y);
   if (m === 'in-all') { accTxt(); judTxt(y + fs * 1.9); }
   if (m === 'out' || m === 'both') {
     const side = left > 170 || S.panelAlign === 'right' ? 'l' : 'r', px = side === 'l' ? left - 14 : left + pw + 14;
     c.textAlign = side === 'l' ? 'right' : 'left'; let yy = H - 520 * s;
-    c.font = '800 ' + Math.round(fs * 1.5) + 'px system-ui'; c.fillStyle = '#fff'; c.fillText(rate.toFixed(2) + '%', px, yy); yy += fs * 2.2;
-    c.font = '700 ' + fs + 'px system-ui';
+    c.font = '800 ' + Math.round(fs * 1.5) + 'px ' + FF; c.fillStyle = '#fff'; c.fillText(rate.toFixed(2) + '%', px, yy); yy += fs * 2.2;
+    c.font = '700 ' + fs + 'px ' + FF;
     c.fillStyle = '#ffe066'; c.fillText('MAX 100%  ' + c100, px, yy); yy += fs * 1.6;
     c.fillStyle = '#ff9a5c'; c.fillText('MAX 90~1%  ' + mid, px, yy); yy += fs * 1.6;
     c.fillStyle = '#ff3b4f'; c.fillText('BREAK  ' + brk, px, yy);

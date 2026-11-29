@@ -271,7 +271,7 @@ function mpOppDraw(o, t) {
   const c = o.cx, W = o.w, H = o.h, hue = o.hue || 200; c.setTransform(o.dpr, 0, 0, o.dpr, 0, 0); c.clearRect(0, 0, W, H);
   const bg = c.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, 'rgba(4,7,13,.94)'); bg.addColorStop(1, 'hsla(' + hue + ',55%,16%,.92)'); c.fillStyle = bg; c.fillRect(0, 0, W, H);
   const hide = o.rn && o.rn !== 'none' && o.rn !== 'mirror';
-  if (!o.notes || hide) { c.fillStyle = 'rgba(255,255,255,.45)'; c.font = '700 11px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(hide ? '랜덤 사용 중' : o.label ? '채보 없음' : '대기 중', W / 2, H / 2); return; }
+  if (!o.notes || hide) { c.fillStyle = 'rgba(255,255,255,.45)'; c.font = '700 11px ' + FF; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(hide ? '랜덤 사용 중' : o.label ? '채보 없음' : '대기 중', W / 2, H / 2); return; }
   const K = o.K, lw = W / K, jy = H * 0.84, win = Math.max(700, Math.min(2200, typeof approachMs === 'function' ? approachMs() : 1100)), pm = jy / win, nh = Math.max(4, lw * 0.28), mir = o.rn === 'mirror';
   for (let k = 0; k < K; k++) { if (k % 2) { c.fillStyle = 'rgba(255,255,255,.035)'; c.fillRect(k * lw, 0, lw, H); } }
   c.strokeStyle = 'rgba(255,255,255,.08)'; c.lineWidth = 1; for (let k = 1; k < K; k++) { c.beginPath(); c.moveTo(k * lw, 0); c.lineTo(k * lw, H); c.stroke(); }
@@ -293,6 +293,6 @@ function mpOppDraw(o, t) {
   }
   flashes.forEach(([x, col, a]) => { const g = c.createLinearGradient(0, jy - H * .38, 0, jy); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, col); c.globalAlpha = .38 * a; c.fillStyle = g; c.fillRect(x, jy - H * .38, lw, H * .38); c.globalAlpha = 1; });
   // 콤보 (가운데 위)
-  if (o.cb > 1) { c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = 'rgba(255,255,255,.55)'; c.font = '800 8px system-ui'; c.fillText('COMBO', W / 2, H * .25 - 16); c.fillStyle = 'rgba(255,255,255,.92)'; c.font = '900 ' + Math.round(W * .2) + 'px system-ui'; c.fillText(String(o.cb), W / 2, H * .25 + 6); }
+  if (o.cb > 1) { c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = 'rgba(255,255,255,.55)'; c.font = '800 8px ' + FF; c.fillText('COMBO', W / 2, H * .25 - 16); c.fillStyle = 'rgba(255,255,255,.92)'; c.font = '900 ' + Math.round(W * .2) + 'px ' + FF; c.fillText(String(o.cb), W / 2, H * .25 + 6); }
   c.fillStyle = 'hsl(' + hue + ',85%,68%)'; c.shadowColor = 'hsl(' + hue + ',90%,60%)'; c.shadowBlur = 8; c.fillRect(0, jy, W, 2); c.shadowBlur = 0;
 }
