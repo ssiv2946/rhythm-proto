@@ -604,3 +604,19 @@ body.padmode #pauseBtn{top:calc(12px + env(safe-area-inset-top))}
 .mp-pi .pvb:hover{background:var(--a2);color:#000}
 .mp-pi .jk{width:52px;height:52px;font-size:20px}
 @media (max-width:760px){.mp-body{grid-template-columns:minmax(0,1fr)}.mp-hero,.mp-players,.mp-side{min-width:0}}
+
+/* ===== 멀티: 열린 방 목록 ===== */
+.mp-entry{display:flex;gap:28px;align-items:flex-start;justify-content:center;flex-wrap:wrap;width:min(960px,100%)}
+.mp-entry .mp-box{flex:0 1 380px}
+.mp-rooms{flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:10px;max-width:520px}
+.rm-h{display:flex;align-items:center;justify-content:space-between}.rm-h b{font-size:13px;letter-spacing:.14em}
+.rm-list{display:flex;flex-direction:column;gap:8px;max-height:min(60vh,520px);overflow-y:auto}
+.rm-empty{padding:26px 14px;text-align:center;font-size:13px;opacity:.65;border-radius:14px;border:1px dashed rgba(255,255,255,.2)}
+.mp-rm{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:12px;padding:9px 12px;border-radius:14px;text-align:left;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
+.mp-rm:hover:not(:disabled){background:rgba(255,255,255,.14);border-color:var(--a2)}.mp-rm.dim{opacity:.7}.mp-rm:disabled{opacity:.45;cursor:not-allowed}
+.mp-rm .jk{width:52px;height:52px;font-size:20px}
+.rm-i{min-width:0;display:flex;flex-direction:column;gap:2px}.rm-i b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rm-i small{font-size:11px;opacity:.65;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rm-s{display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.rm-s em{font-style:normal;font-size:10px;font-weight:800;padding:3px 8px;border-radius:99px;background:rgba(255,255,255,.12)}
+.rm-s em.ok{background:color-mix(in srgb,#46d68a 28%,transparent);color:#9dffc6}.rm-s em.no{background:color-mix(in srgb,#e5484d 35%,transparent);color:#ffd2d4}.rm-s em.pl{background:color-mix(in srgb,#ffb020 30%,transparent);color:#ffe1a0}
+@media (max-width:760px){.mp-entry{gap:18px}.mp-entry .mp-box{flex:1 1 100%}.mp-rooms{flex:1 1 100%;max-width:none}}

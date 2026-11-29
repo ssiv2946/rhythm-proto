@@ -65,6 +65,7 @@ async function mpJoin(code) {
     const snap = await fs.getDoc(rdoc(code)); if (!snap.exists()) throw new Error('방을 찾을 수 없어요');
     const ps = await fs.getDocs(fs.collection(fb().db, 'rooms', code, 'players'));
     const act = ps.docs.map(d => d.data()).filter(mpActive);
+    if (!act.length) { try { await fs.deleteDoc(rdoc(code)); } catch (e) {} throw new Error('이미 닫힌 방이에요'); }   // 아무도 없는 방(찌꺼기)은 입장 불가 + 정리 시도
     if (act.length >= MP_MAX && !act.some(p => p.uid === CLOUD.user.uid)) throw new Error('방이 가득 찼어요 (' + MP_MAX + '명)');
     await mpEnter(code);
   } catch (e) { toast(e.code === 'permission-denied' ? '방에 들어갈 권한이 없어요 (Firestore 규칙 확인)' : (e.message || '입장하지 못했어요')); }
@@ -91,6 +92,7 @@ async function mpLeave() {
   mpCleanup(); mpRender();
   if (typeof mpClearLive === 'function') mpClearLive(code, uid);
   try { const { fs } = fb(); await fs.deleteDoc(pdoc(code, uid)); if (!others.length) await fs.deleteDoc(rdoc(code)); } catch (e) {}
+  if (isShown('#mp')) mpListRooms(true);
 }
 window.addEventListener('pagehide', () => { if (MP.code && CLOUD.user) { try { const { fs } = fb(), code = MP.code, uid = CLOUD.user.uid, alone = !MP.players.some(p => p.uid !== uid && mpActive(p)); fs.deleteDoc(pdoc(code, uid)); if (alone) fs.deleteDoc(rdoc(code)); if (typeof mpClearLive === 'function') mpClearLive(code, uid); } catch (e) {} } });
 
@@ -130,10 +132,10 @@ function mpToggleReady() { const me = mpMe(); if (!me || !me.chartId) return; fb
 function mpCopyLink() { const u = mpLink(); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('초대 링크를 복사했어요'), () => toast(u)); }
 
 /* ---------- 화면 ---------- */
-function openMulti() { show('#mp'); mpEnsureLib(); mpRender(); }
+function openMulti() { show('#mp'); mpEnsureLib(); mpRender(); mpListRooms(true); }
 function closeMulti() { if (typeof previewStop === 'function') previewStop(); show('#mp', false); if (!G && !isShown('#select')) show('#home'); }
 function mpAuthChanged() {
-  if (isShown('#mp')) mpRender();
+  if (isShown('#mp')) { mpRender(); if (CLOUD.user && !MP.code) mpListRooms(true); }
   if (MP.pending && CLOUD.user && !MP.code) { const c = MP.pending; MP.pending = ''; openMulti(); mpJoin(c); }
   else if (MP.pending && !CLOUD.user && CLOUD.on && !isShown('#mp')) openMulti();
 }
@@ -144,6 +146,36 @@ function mpRender() {
 }
 function mpHead(title, right) {
   return h('header', { class: 'opt-head mp-head' }, h('div', { class: 'gp-title' }, h('span', { class: 'gi' }, '◈'), title), h('div', { style: { flex: 1 } }), right);
+}
+/* ---------- 열린 방 목록 (한 번 읽기 · 새로고침 버튼 — 읽기 횟수 절약) ---------- */
+async function mpListRooms(force) {
+  if (!CLOUD.user || !CLOUD.on || MP.code || MP.listing) return;
+  if (!force && MP.roomsAt && Date.now() - MP.roomsAt < 5000) return;
+  MP.listing = true; MP.roomsErr = ''; if (isShown('#mp')) mpRender();
+  try {
+    const { fs } = fb(), db = fb().db;
+    const qs = await fs.getDocs(fs.query(fs.collection(db, 'rooms'), fs.where('updatedAt', '>', Date.now() - MP_STALE), fs.orderBy('updatedAt', 'desc'), fs.limit(12)));
+    const out = await Promise.all(qs.docs.map(async d => {
+      const R = d.data(), ps = await fs.getDocs(fs.collection(db, 'rooms', d.id, 'players')), act = ps.docs.map(x => x.data()).filter(mpActive);
+      return act.length ? { code: d.id, R, n: act.length, names: act.map(p => p.name) } : null;
+    }));
+    MP.rooms = out.filter(Boolean).sort((a, b) => (b.R.updatedAt || 0) - (a.R.updatedAt || 0));
+  } catch (e) { MP.rooms = MP.rooms || []; MP.roomsErr = e.code === 'permission-denied' ? '방 목록을 볼 권한이 없어요 (Firestore 규칙)' : '방 목록을 불러오지 못했어요'; }
+  MP.listing = false; MP.roomsAt = Date.now(); if (isShown('#mp') && !MP.code) mpRender();
+}
+const mpPlaying = R => !!(R.startAt && Date.now() - R.startAt < ((R.song && R.song.len) || 240) * 1000 + 25000);
+function mpRoomList() {
+  const rooms = MP.rooms || [], gm = rooms.length ? _gm() : null;
+  const cards = rooms.map(({ code, R, n }) => {
+    const song = R.song, full = n >= MP_MAX, g = song ? mpGroupOf(song.key) : null, play = mpPlaying(R);
+    return h('button', { class: 'mp-rm' + (full || play ? ' dim' : ''), disabled: MP.joining || full, onclick: () => mpJoin(code) },
+      h('div', { class: 'jk', 'data-jg': g ? g.gid : '', style: '--sh:' + mpHue(code) }, h('span', null, song ? song.title.slice(0, 1).toUpperCase() : '?')),
+      h('div', { class: 'rm-i' }, h('b', null, song ? song.title : '곡 선택 중'), h('small', null, (R.hostName || '방장') + ' · ROOM ' + code)),
+      h('div', { class: 'rm-s' }, h('em', { class: full ? 'no' : 'ok' }, n + '/' + MP_MAX), h('em', { class: play ? 'pl' : '' }, play ? '플레이 중' : '대기'), song && !g ? h('em', { class: 'no' }, '곡 없음') : null));
+  });
+  return h('div', { class: 'mp-rooms' },
+    h('div', { class: 'rm-h' }, h('b', null, '열린 방'), h('button', { class: 'btn', disabled: MP.listing, onclick: () => mpListRooms(true) }, MP.listing ? '불러오는 중…' : '↻ 새로고침')),
+    MP.roomsErr ? h('div', { class: 'rm-empty' }, MP.roomsErr) : !cards.length ? h('div', { class: 'rm-empty' }, MP.listing ? '불러오는 중…' : MP.rooms ? '열려 있는 방이 없어요. 방을 만들어 보세요!' : '') : h('div', { class: 'rm-list' }, cards));
 }
 function mpEntryView() {
   const ready = !!MP.lib, wrap = h('div', { class: 'mp-wrap' });
@@ -160,7 +192,7 @@ function mpEntryView() {
       h('div', { class: 'mp-join' }, inp, h('button', { class: 'btn pri', disabled: MP.joining || !ready, onclick: () => mpJoin(inp.value) }, '입장')),
       h('div', { class: 'mp-lib' }, ready ? '내 곡 ' + MP.lib.length + '개 확인됨 (곡 파일은 올라가지 않아요)' : '내 곡 목록 확인 중…'));
   }
-  wrap.append(body);
+  wrap.append(CLOUD.on && CLOUD.user ? h('div', { class: 'mp-entry' }, body, mpRoomList()) : body); if (CLOUD.user) setTimeout(() => mpPaintJackets(wrap), 0);
   return h('div', { class: 'mp-screen' }, mpHead('MULTIPLAYER', h('button', { class: 'gp-exit', onclick: closeMulti }, h('kbd', null, 'ESC'), ' EXIT')), wrap);
 }
 /* ---------- 로비 보조: 표지 · 미리듣기 ---------- */
