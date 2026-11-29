@@ -139,6 +139,14 @@ const ROWS = [
   { id: 'panelAlign', main: 'visual', sub: 'screen', t: '패널 정렬', d: '플레이 패널의 위치입니다.', type: 'seg', key: 'panelAlign', opts: [['center', 'CENTER'], ['left', 'LEFT'], ['right', 'RIGHT']] },
   { id: 'bgBright', main: 'visual', sub: 'screen', t: '배경 밝기 (BGA)', d: '배경 연출의 밝기입니다. 플레이 중 F3/F4로도 조절해요.', type: 'slider', key: 'bgBright', min: 0, max: 100, step: 5, fmt: v => v + '%' },
   { id: 'fullscreen', main: 'visual', sub: 'screen', t: '전체 화면', d: '브라우저 전체화면을 켜고 끕니다.', type: 'button', label: '전체화면 전환', fn: toggleFullscreen },
+  { id: 'mpRank', main: 'multi', sub: 'view', t: '실시간 순위표', d: '플레이 중 화면 구석에 모두의 점수 순위를 보여줍니다.', type: 'seg', key: 'mpRank', opts: [[true, '켬'], [false, '끔']] },
+  { id: 'mpRankPos', main: 'multi', sub: 'view', t: '순위표 위치', d: '순위표를 왼쪽/오른쪽 중 어디에 둘지 정합니다.', type: 'seg', key: 'mpRankPos', opts: [['left', 'LEFT'], ['right', 'RIGHT']] },
+  { id: 'mpRankScale', main: 'multi', sub: 'view', t: '순위표 크기', d: '순위표 글자와 칸의 크기입니다.', type: 'slider', key: 'mpRankScale', min: 70, max: 150, step: 10, fmt: v => v + '%' },
+  { id: 'mpOpp', main: 'multi', sub: 'panel', t: '상대 패널', d: '상대의 레인판을 작게 보여줍니다. 자동: 화면이 넓을 때만 켜져요(폰 세로에서는 꺼짐).', type: 'seg', key: 'mpOpp', opts: [['auto', '자동'], ['on', '항상'], ['off', '끔']] },
+  { id: 'mpOppPos', main: 'multi', sub: 'panel', t: '상대 패널 위치', d: '순위표와 같은 쪽이면 순위표 아래에 이어서 붙어요.', type: 'seg', key: 'mpOppPos', opts: [['left', 'LEFT'], ['right', 'RIGHT']] },
+  { id: 'mpOppScale', main: 'multi', sub: 'panel', t: '상대 패널 크기', d: '상대 레인판 한 개의 크기입니다.', type: 'slider', key: 'mpOppScale', min: 60, max: 160, step: 10, fmt: v => v + '%' },
+  { id: 'mpOppAlpha', main: 'multi', sub: 'panel', t: '상대 패널 투명도', d: '낮출수록 배경이 비쳐 보여 내 노트에 덜 방해돼요.', type: 'slider', key: 'mpOppAlpha', min: 30, max: 100, step: 5, fmt: v => v + '%' },
+  { id: 'mpOppNotes', main: 'multi', sub: 'panel', t: '상대 노트 표시', d: '노트까지: 상대 차트의 노트가 내려오고 친 노트는 판정 색으로 터져요. 판정만: 점수·콤보·판정 글자만 보여요.', type: 'seg', key: 'mpOppNotes', opts: [[true, '노트까지'], [false, '판정만']] },
   { id: 'autoFsGp', main: 'visual', sub: 'screen', t: '게임 시작 시 자동 전체화면', d: '곡을 시작하거나 SINGLE을 누를 때 자동으로 전체화면으로 들어갑니다. 끄면 직접 전환할 때만 바뀌어요.', type: 'seg', key: 'autoFs', opts: [[false, '끔'], [true, '켬']] },
   { id: 'gearSkin', main: 'visual', sub: 'skin', t: '기어 스킨', d: '레인판 틀(기둥·네온 줄·키 패드·판정선) 모양입니다. DJMAX 화면 스타일에서 가장 크게 바뀌어요.\n←→ 이전/다음 스킨', type: 'skinpick', kind: 'gear', key: 'gearSkin', tall: true },
   { id: 'noteSkin', main: 'visual', sub: 'skin', t: '노트 스킨', d: '노트 모양과 색입니다. 레인 색상(흰/파랑) 배치는 그대로 따라가요.\n←→ 이전/다음 스킨', type: 'skinpick', kind: 'note', key: 'noteSkin', tall: true },
@@ -351,7 +359,7 @@ const MAINS = [
   { id: 'visual', f: 'F2', t: 'VISUAL', subs: [['quick', 'QUICK ACCESS', '빠른 접근'], ['screen', 'SCREEN', '화면'], ['skin', 'SKIN', '스킨'], ['panel', 'PANEL', '패널'], ['indicator', 'INDICATOR', '인디케이터'], ['lane', 'LANE', '레인']] },
   { id: 'sound', f: 'F3', t: 'SOUND', subs: [['quick', 'QUICK ACCESS', '빠른 접근'], ['volume', 'VOLUME', '볼륨']] },
   { id: 'input', f: 'F4', t: 'INPUT', subs: [['k4', '4 KEYS', '4키 배치'], ['k5', '5 KEYS', '5키 배치'], ['k6', '6 KEYS', '6키 배치'], ['k7', '7 KEYS', '7키 배치'], ['k8', '8 KEYS', '8키 배치'], ['fn', 'FUNCTION KEYS', '기능키'], ['delay', 'INPUT DELAY', '입력 지연']] },
-  { id: 'multi', f: 'F5', t: 'MULTIPLAYER', off: true },
+  { id: 'multi', f: 'F5', t: 'MULTIPLAYER', subs: [['view', 'RANKING', '순위표'], ['panel', 'OPPONENT', '상대 패널']] },
   { id: 'preset', f: 'F6', t: 'PRESET', subs: [['slots', 'SLOTS', '프리셋 슬롯']] },
   { id: 'live', f: 'F7', t: 'LIVE CTRL', off: true }
 ];

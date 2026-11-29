@@ -156,7 +156,7 @@ function press(L, tIn) {
   if (tIn < (n.es !== undefined ? n.es : n.t - EARLY_ZONE)) return;     // 데드존: 너무 이른 입력(또는 앞 노트 판정 직후 구간)은 공타로 버림 — 노트도 콤보도 소모하지 않음
   if (DBG) { (g.dbg = g.dbg || []).push(`L${L} dt${dt >= 0 ? '+' : ''}${Math.round(dt)}`); if (g.dbg.length > 12) g.dbg.shift(); }
   n.pr = true; if (!judgeOf(dt).brk) { (g.fx = g.fx || []).push({ L, t: performance.now() }); if (g.fx.length > 24) g.fx.shift(); }                                                           // 직접 누른 노트(너무 이르거나 늦어 BREAK여도 회색으로 남기지 않고 사라지게)
-  const j = judgeOf(dt);
+  const j = judgeOf(dt); n.pc = j.pct;
   if (n.hold) {
     if (j.brk) { n.state = 'missed'; judgeApply(j, false, dt); judgeApply(j, true, 0); }
     else { n.state = 'holding'; g.holding[L] = n; judgeApply(j, false, dt); }
@@ -241,7 +241,7 @@ function loop(ts) {
   const g = G; if (!g) return;
   if (S.fpsLimit > 0 && ts - lastFrame < 1000 / S.fpsLimit - 1.5) { requestAnimationFrame(loop); return; }
   lastFrame = ts; fpsN++;
-  if (g.mp) mpPush(g);
+  if (g.mp) mpPush(g, ts);
   if (ts - fpsT >= 500) {
     fpsShow = Math.round(fpsN * 1000 / (ts - fpsT)); fpsN = 0; fpsT = ts;
     /* 자동 해상도: 플레이 중 프레임이 계속 낮으면(약 2초) 렌더 해상도를 15%씩 낮춰 부드럽게 (곡이 바뀌어도 유지) */

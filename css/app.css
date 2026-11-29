@@ -553,3 +553,18 @@ body.padmode #pauseBtn{top:calc(12px + env(safe-area-inset-top))}
 .mr-row.wait{grid-template-columns:34px minmax(0,1fr) minmax(120px,190px)}
 .mr-wait{display:flex;flex-direction:column;align-items:flex-end;gap:6px;font-size:12px;opacity:.75}
 @media (max-width:560px){.mr-row{grid-template-columns:28px minmax(0,1fr) 38px;row-gap:8px;gap:8px}.mr-gr{width:36px;height:36px;font-size:20px}.mr-sc{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;gap:10px}.mr-sc .mr-rate{flex:1;order:2;width:auto}.mr-sc small{order:3}.mr-sc b{order:1;font-size:18px}.mr-row.wait{grid-template-columns:28px minmax(0,1fr)}.mr-wait{grid-column:1/-1;flex-direction:row;align-items:center}.mr-wait .mr-rate{flex:1}.mr-podium{gap:6px}.mr-av{width:46px;height:46px;font-size:20px}.p1 .mr-av{width:56px;height:56px}.mr-ps{font-size:16px}.p1 .mr-ps{font-size:19px}}
+
+/* ===== 멀티: 좌/우 열 · 상대 패널 ===== */
+.mpcol{position:absolute;top:calc(44px + env(safe-area-inset-top));left:10px;display:flex;flex-direction:column;gap:8px;z-index:4;pointer-events:none;align-items:flex-start}
+.mpcol.r{left:auto;right:10px;align-items:flex-end;top:calc(110px + env(safe-area-inset-top))}
+@media (min-width:900px) and (min-height:600px){.mpcol.r{top:calc(144px + env(safe-area-inset-top))}}
+#mpHud{position:static;left:auto;top:auto}
+#mpOpp{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start}
+.mpcol.r #mpOpp{justify-content:flex-end}
+.mo{display:flex;flex-direction:column;gap:5px;padding:7px 8px 8px;border-radius:12px;background:rgba(6,10,16,.62);backdrop-filter:blur(3px);border:1px solid rgba(255,255,255,.12);box-sizing:border-box}
+.mo.dn{opacity:.6}
+.mo-h{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:center;font-size:12px}
+.mo-h i{font-style:normal;font-weight:900;opacity:.85}.mo-h b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}.mo-h span{font-weight:800;font-variant-numeric:tabular-nums;font-size:12px}
+.mo-cv{display:block;border-radius:8px}
+.mo-f{text-align:center;font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--t1)}
+.mo.txt .mo-f{font-size:20px;padding:6px 0}

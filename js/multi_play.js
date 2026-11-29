@@ -33,7 +33,7 @@ function mpClearLive(code, uid) {
 }
 function mpArmDisconnect(rt, uid) { try { if (rt.onDisconnect) rt.onDisconnect(liveRef(rt, uid)).remove(); } catch (e) {} }
 let liveTimer = 0;
-function mpLiveChanged() { if (liveTimer) return; liveTimer = setTimeout(() => { liveTimer = 0; mpHudRender(); if (isShown('#mp')) mpRender(); }, 150); }
+function mpLiveChanged() { if (liveTimer) return; liveTimer = setTimeout(() => { liveTimer = 0; if (typeof mpOppIngest === 'function') mpOppIngest(); mpHudRender(); if (isShown('#mp')) mpRender(); }, 150); }
 
 /* ---------- 시작 (방장) ---------- */
 async function mpStart() {
@@ -58,7 +58,7 @@ async function mpBeginRound(c) {
   const rt = await mpRt(), cr = MP.curRound, uid = CLOUD.user.uid;
   MP.phase = 'play'; MP.lastSig = ''; MP.lastPush = 0; MP.pick = false;
   fb().fs.updateDoc(pdoc(MP.code, uid), { ready: false }).catch(() => {});      // 결과 화면에 머무는 사람이 다음 라운드에 끌려 들어가지 않게
-  rt.set(liveRef(rt, uid), { sc: 0, cb: 0, mc: 0, pg: 0, dn: 0, nm: myName(), lb: chartLabel(c), rd: cr.n, ts: mpNow() }).catch(() => {});
+  rt.set(liveRef(rt, uid), { sc: 0, cb: 0, mc: 0, pg: 0, dn: 0, nm: myName(), lb: chartLabel(c), rd: cr.n, rn: S.random || 'none', ev: '', ts: mpNow() }).catch(() => {});
   mpArmDisconnect(rt, uid);
   show('#mp', false); show('#home', false); show('#select', false);
   startSong(c, { mp: { startAt: cr.startAt, round: cr.n, code: MP.code } });
@@ -66,12 +66,25 @@ async function mpBeginRound(c) {
 function mpGameStarted() { clearInterval(MP.tick); mpHudShow(true); MP.tick = setInterval(mpHudTick, 200); mpHudTick(); }
 
 /* ---------- 플레이 중 ---------- */
-function mpPush(g) {
-  const now = performance.now(); if (now - MP.lastPush < 1000 || !MP.rt) return;
-  const sc = g.total ? Math.round(g.sumPct / g.total * 10000) : 0, pg = g.total ? Math.round(g.done / g.total * 100) : 0, sig = sc + '|' + g.combo + '|' + pg;
+const MP_OPP_DELAY = 900;      // 상대 패널은 이만큼(ms) 늦춰 보여줘서, 상대 판정 데이터가 도착한 뒤에 노트가 판정선을 지나게 함
+function mpEvents(g, t) {          // 최근 4초 안에 처리된 내 노트를 "시간.레인.판정" 문자열로 (받는 쪽은 같은 노트에 덮어쓰기만 하므로 중복·유실에 안전)
+  if (!g.mpN) { g.mpN = g.notes.slice().sort((a, b) => a.t - b.t); g.mpI = 0; }
+  const a = g.mpN; while (g.mpI < a.length && a[g.mpI].t < t - 4200) g.mpI++;
+  const out = [];
+  for (let i = g.mpI; i < a.length && a[i].t < t + 400; i++) {
+    const n = a[i]; if (n.state === 'pending') continue;
+    const pc = n.state === 'missed' || n.state === 'broken' ? 0 : Math.round((n.pc === undefined ? 100 : n.pc) / 10);
+    out.push(Math.round(n.t).toString(36) + '.' + n.lane + '.' + pc.toString(36));
+  }
+  return out.join(',');
+}
+function mpPush(g, ts) {
+  const now = performance.now(); if (now - MP.lastPush < 500 || !MP.rt) return;
+  const sc = g.total ? Math.round(g.sumPct / g.total * 10000) : 0, pg = g.total ? Math.round(g.done / g.total * 100) : 0;
+  const ev = g.paused ? '' : mpEvents(g, nowT()), sig = sc + '|' + g.combo + '|' + pg + '|' + ev;
   MP.lastPush = now; if (sig === MP.lastSig) return; MP.lastSig = sig;
   const uid = CLOUD.user.uid;
-  MP.rt.set(liveRef(MP.rt, uid), { sc, cb: g.combo, mc: g.maxCombo, pg, dn: 0, nm: myName(), lb: chartLabel(g.chart), rd: g.mp.round, ts: mpNow() }).catch(() => {});
+  MP.rt.set(liveRef(MP.rt, uid), { sc, cb: g.combo, mc: g.maxCombo, pg, dn: 0, nm: myName(), lb: chartLabel(g.chart), rd: g.mp.round, rn: S.random || 'none', ev, ts: mpNow() }).catch(() => {});
 }
 function mpEscape() {
   const t = performance.now();
@@ -92,10 +105,11 @@ function mpRows() {
   return cr.parts.map(uid => { const l = MP.live[uid], p = MP.players.find(x => x.uid === uid); return { uid, name: (l && l.nm) || (p && p.name) || '?', sc: l && l.rd === cr.n ? l.sc : 0, pg: l && l.rd === cr.n ? l.pg : 0, cb: l && l.rd === cr.n ? l.cb : 0, dn: l && l.rd === cr.n && l.dn, ff: l && l.ff, rate: l && l.rate, gr: l && l.gr, mc: l && l.mc, lb: l && l.lb, ts: l && l.ts, seen: !!(l && l.rd === cr.n) }; })
     .sort((a, b) => b.sc - a.sc);
 }
-function mpHudShow(on) { show('#mpHud', on); show('#mpCount', false); }
+function mpHudShow(on) { show('#mpHud', on); show('#mpCount', false); if (on) { mpHudLayout(); mpOppStart(); } else mpOppStop(); }
 function mpHudRender() {
   const el = $('#mpHud'); if (!el || el.classList.contains('hidden') || !MP.curRound) return;
   const rows = mpRows(), me = CLOUD.user && CLOUD.user.uid; el.innerHTML = '';
+  mpOppTexts(rows);
   rows.forEach((r, i) => el.append(h('div', { class: 'mh-row' + (r.uid === me ? ' me' : '') + (r.dn ? ' dn' : '') + (i === 0 ? ' first' : '') },
     h('i', null, i + 1),
     h('div', { class: 'mh-nm' }, h('b', null, r.name), h('small', null, r.dn ? (r.ff ? '포기' : '완주') : (r.cb > 1 ? r.cb + ' COMBO' : r.pg + '%'))),
@@ -135,4 +149,79 @@ function mpResultView() {
       h('div', { class: 'mr-song' }, h('small', null, 'ROUND ' + (cr ? cr.n : '')), h('b', null, song ? song.title : '')),
       h('div', { class: 'mp-stat' + (allDone ? ' ok' : '') }, allDone ? '최종 순위 · 정확도 기준 100만점이라 난이도가 달라도 같은 기준이에요' : '다른 사람이 끝나길 기다리는 중…'),
       podium, h('div', { class: 'mr-list' }, list))));
+}
+
+
+/* ---------- 순위표 / 상대 패널 배치 ---------- */
+function mpOppWanted() { return S.mpOpp === 'on' || (S.mpOpp === 'auto' && innerWidth >= 800 && innerHeight >= 340); }
+function mpHudLayout() {
+  const hud = $('#mpHud'), op = $('#mpOpp'), L = $('#mpL'), R = $('#mpR'); if (!hud || !op) return;
+  const col = side => side === 'right' ? R : L;
+  col(S.mpRankPos).append(hud); col(S.mpOppPos).append(op);
+  hud.style.display = S.mpRank ? '' : 'none'; hud.style.zoom = (S.mpRankScale || 100) / 100;
+  op.style.display = mpOppWanted() ? '' : 'none'; op.style.opacity = (S.mpOppAlpha || 85) / 100;
+}
+function mpOppStart() {
+  mpOppStop(); const cr = MP.curRound, box = $('#mpOpp'); if (!cr || !box) return;
+  const me = CLOUD.user.uid; box.innerHTML = ''; MP.opp = {};
+  if (!mpOppWanted()) return;
+  const sc = (S.mpOppScale || 100) / 100 * (innerHeight < 500 ? 0.75 : 1), W = Math.round(124 * sc), H = Math.round(176 * sc), dpr = Math.min(2, window.devicePixelRatio || 1);
+  box.style.maxWidth = ((W + 16) * 2 + 8) + 'px';
+  cr.parts.filter(u => u !== me).forEach(uid => {
+    const o = MP.opp[uid] = { uid, ev: {}, chart: null, notes: null, label: '', rn: 'none', w: W, h: H, dpr, i0: 0 };
+    o.cv = h('canvas', { class: 'mo-cv' }); o.cv.width = W * dpr; o.cv.height = H * dpr; o.cv.style.width = W + 'px'; o.cv.style.height = H + 'px'; o.cx = o.cv.getContext('2d');
+    o.nm = h('b'); o.rk = h('i'); o.sc = h('span'); o.ft = h('div', { class: 'mo-f' });
+    o.el = h('div', { class: 'mo' + (S.mpOppNotes ? '' : ' txt'), style: 'width:' + (W + 16) + 'px' }, h('div', { class: 'mo-h' }, o.rk, o.nm, o.sc), S.mpOppNotes ? o.cv : null, o.ft);
+    box.append(o.el);
+  });
+  MP.oppRun = true; MP.oppT = 0; mpOppLoop();
+}
+function mpOppStop() { MP.oppRun = false; if (MP.oppRaf) cancelAnimationFrame(MP.oppRaf); MP.oppRaf = 0; MP.opp = null; const b = $('#mpOpp'); if (b) b.innerHTML = ''; }
+function mpOppResolve(o, cr) {
+  const c = mpChartsFor(cr.key).find(x => chartLabel(x) === o.label) || null; o.chart = c; o.notes = null; if (!c) return;
+  Promise.resolve(c.loadNotes ? c.loadNotes() : null).then(() => { if (o.chart !== c || !c.notes) return; o.K = c.keys; o.i0 = 0; o.notes = c.notes.map(n => ({ t: n.t, end: n.end || 0, lane: n.lane })).sort((a, b) => a.t - b.t); }).catch(() => {});
+}
+function mpOppIngest() {
+  const cr = MP.curRound; if (!cr || !MP.opp) return;
+  for (const uid in MP.opp) {
+    const o = MP.opp[uid], l = MP.live[uid]; if (!l || l.rd !== cr.n) continue;
+    if (l.lb && l.lb !== o.label) { o.label = l.lb; mpOppResolve(o, cr); }
+    o.rn = l.rn || 'none';
+    if (l.ev) l.ev.split(',').forEach(tok => { const p = tok.split('.'); if (p.length === 3) o.ev[parseInt(p[0], 36) + '.' + p[1]] = parseInt(p[2], 36); });
+  }
+}
+function mpOppTexts(rows) {
+  if (!MP.opp) return;
+  rows.forEach((r, i) => { const o = MP.opp[r.uid]; if (!o) return;
+    o.rk.textContent = i + 1; o.nm.textContent = r.name; o.sc.textContent = (r.sc / 100).toFixed(2) + '%';
+    o.ft.textContent = r.dn ? (r.ff ? '포기' : '완주') : (r.cb > 1 ? r.cb + ' COMBO' : r.pg + '%'); o.el.classList.toggle('dn', !!r.dn); });
+}
+function mpOppLoop() {
+  if (!MP.oppRun) return; MP.oppRaf = requestAnimationFrame(mpOppLoop);
+  const now = performance.now(); if (now - MP.oppT < 33 || !G || !G.mp || G.paused || !S.mpOppNotes) return; MP.oppT = now;
+  const t = (AC.currentTime - G.t0) * 1000 - MP_OPP_DELAY;
+  for (const uid in MP.opp) mpOppDraw(MP.opp[uid], t);
+}
+function mpOppDraw(o, t) {
+  const c = o.cx, W = o.w, H = o.h; c.setTransform(o.dpr, 0, 0, o.dpr, 0, 0); c.clearRect(0, 0, W, H);
+  c.fillStyle = 'rgba(5,9,16,.88)'; c.fillRect(0, 0, W, H);
+  const hide = o.rn && o.rn !== 'none' && o.rn !== 'mirror';
+  if (!o.notes || hide) { c.fillStyle = 'rgba(255,255,255,.45)'; c.font = '700 11px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(hide ? '랜덤 사용 중' : o.label ? '채보 없음' : '대기 중', W / 2, H / 2); return; }
+  const K = o.K, lw = W / K, jy = H * 0.84, win = 1100, pm = jy / win, nh = Math.max(4, lw * 0.28), mir = o.rn === 'mirror';
+  c.strokeStyle = 'rgba(255,255,255,.07)'; c.lineWidth = 1; for (let k = 1; k < K; k++) { c.beginPath(); c.moveTo(k * lw, 0); c.lineTo(k * lw, H); c.stroke(); }
+  const arr = o.notes; while (o.i0 < arr.length && (arr[o.i0].end || arr[o.i0].t) < t - 300) o.i0++;
+  for (let i = o.i0; i < arr.length; i++) {
+    const n = arr[i]; if (n.t > t + win + 60) break;
+    const L = mir ? K - 1 - n.lane : n.lane, pc = o.ev[Math.round(n.t) + '.' + L], x = L * lw, y = jy - (n.t - t) * pm;
+    if (pc === undefined) {
+      if (n.end) { const y2 = jy - (n.end - t) * pm; c.fillStyle = 'rgba(110,170,255,.45)'; c.fillRect(x + lw * .28, y2, lw * .44, y - y2); }
+      c.fillStyle = L % 2 ? '#6ab7ff' : '#ffffff'; c.fillRect(x + 1.5, y - nh, lw - 3, nh);
+    } else if (pc === 0) { c.fillStyle = 'rgba(255,70,90,.4)'; c.fillRect(x + 1.5, y - nh, lw - 3, nh); }
+    else {
+      const col = judgeColor({ pct: pc * 10, brk: false });
+      if (n.end && t < n.end) { const y2 = jy - (n.end - t) * pm; c.fillStyle = col; c.globalAlpha = .55; c.fillRect(x + lw * .28, Math.max(0, y2), lw * .44, jy - Math.max(0, y2)); c.globalAlpha = 1; }
+      const age = t - n.t; if (age >= 0 && age < 280) { c.globalAlpha = 1 - age / 280; c.fillStyle = col; c.fillRect(x + 1, jy - nh * 2.2 - age * 0.04, lw - 2, nh * 2.2); c.globalAlpha = 1; }
+    }
+  }
+  c.fillStyle = 'rgba(255,255,255,.6)'; c.fillRect(0, jy, W, 2);
 }
