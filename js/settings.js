@@ -23,7 +23,7 @@ const DEFAULTS = {
   keyPresets: {}, keyPreset: {},
   fn: { slower: 'F1', faster: 'F2', bgDark: 'F3', bgBright: 'F4', half: 'F9', double: 'F10', restart: 'F5' },
   // MULTIPLAYER (기기별)
-  mpRank: true, mpRankPos: 'auto', mpRankScale: 100, mpOpp: 'auto', mpOppPos: 'auto', mpOppScale: 100, mpOppNotes: true, mpOppAlpha: 85, mpRtc: true,
+  mpRank: true, mpRankPos: 'auto', mpRankScale: 100, mpOpp: 'auto', mpOppPos: 'auto', mpOppScale: 100, mpOppNotes: true, mpOppSync: true, mpOppAlpha: 85, mpRtc: true,
   // 기타
   pins: [], slot: 1, slots: {}, spdV: 2
 };

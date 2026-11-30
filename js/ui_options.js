@@ -146,6 +146,7 @@ const ROWS = [
   { id: 'mpOppPos', main: 'multi', sub: 'panel', t: '상대 패널 위치', d: '자동: 순위표 반대쪽 빈 공간에 놓고, 한쪽만 넓으면 순위표 아래에 이어 붙여요. 둘 다 좁으면 작은 패널로 바뀌어요.', type: 'seg', key: 'mpOppPos', opts: [['auto', '자동'], ['left', 'LEFT'], ['right', 'RIGHT']] },
   { id: 'mpOppScale', main: 'multi', sub: 'panel', t: '상대 패널 크기', d: '상대 레인판 한 개의 최대 크기입니다. 공간에 맞춰 자동으로 줄어들기도 해요.', type: 'slider', key: 'mpOppScale', min: 60, max: 160, step: 10, fmt: v => v + '%' },
   { id: 'mpOppAlpha', main: 'multi', sub: 'panel', t: '상대 패널 투명도', d: '낮출수록 배경이 비쳐 보여 내 노트에 덜 방해돼요.', type: 'slider', key: 'mpOppAlpha', min: 30, max: 100, step: 5, fmt: v => v + '%' },
+  { id: 'mpOppSync', main: 'multi', sub: 'panel', t: '상대 패널 시점', d: '판정에 맞춤: 상대 노트가 상대 판정이 도착하는 만큼 늦게 내려와서, 노트가 판정선에 닿는 순간 판정이 터져요(입력과 판정이 어긋나 보이지 않음). 내 시간과 동일: 내 화면과 같은 시점이지만 판정이 노트를 지난 뒤에 늦게 표시돼요.', type: 'seg', key: 'mpOppSync', opts: [[true, '판정에 맞춤'], [false, '내 시간과 동일']] },
   { id: 'mpOppNotes', main: 'multi', sub: 'panel', t: '상대 노트 표시', d: '노트까지: 상대 차트의 노트가 내려오고 친 노트는 판정 색으로 터져요. 판정만: 점수·콤보·판정 글자만 보여요.', type: 'seg', key: 'mpOppNotes', opts: [[true, '노트까지'], [false, '판정만']] },
   { id: 'mpRtc', main: 'multi', sub: 'net', t: '직접 연결 (WebRTC)', d: '점수·판정을 친구 기기와 바로 주고받아 더 빠르고 서버 사용량도 줄어요. 학교 같은 막힌 네트워크에서는 자동으로 서버 경유로 돌아가요. 끄면 항상 서버만 써요.', type: 'seg', key: 'mpRtc', opts: [[true, '켬 (권장)'], [false, '끔']] },
   { id: 'autoFsGp', main: 'visual', sub: 'screen', t: '게임 시작 시 자동 전체화면', d: '곡을 시작하거나 SINGLE을 누를 때 자동으로 전체화면으로 들어갑니다. 끄면 직접 전환할 때만 바뀌어요.', type: 'seg', key: 'autoFs', opts: [[false, '끔'], [true, '켬']] },

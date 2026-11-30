@@ -266,8 +266,13 @@ function mpOppTexts(rows) {
 function mpOppLoop() {
   if (!MP.oppRun) return; MP.oppRaf = requestAnimationFrame(mpOppLoop);
   const now = performance.now(); if (now - MP.oppT < 33 || !G || !G.mp || G.paused || !S.mpOppNotes) return; MP.oppT = now;
-  const base = nowT();   // 내 패널과 같은 시점(지연 없이). 판정은 도착하는 즉시 표시
-  for (const uid in MP.opp) mpOppDraw(MP.opp[uid], base + (MP.opp[uid].d || 0));
+  const base = nowT();
+  for (const uid in MP.opp) {
+    const o = MP.opp[uid];
+    // 판정에 맞춤: 상대 데이터가 도착하는 데 걸리는 시간(측정값)만큼만 늦춰서, 노트가 판정선에 닿을 때 상대 판정이 같이 도착하게 함 (직접 연결이면 거의 0)
+    const dl = S.mpOppSync === false ? 0 : clamp((o.lat !== undefined ? o.lat : (rtcAllOpen() ? MP_OPP_DELAY_P2P : MP_OPP_DELAY)) + 40, 0, 1500);
+    mpOppDraw(o, base - dl + (o.d || 0));
+  }
 }
 function mpOppDraw(o, t) {
   const c = o.cx, W = o.w, H = o.h, hue = o.hue || 200; c.setTransform(o.dpr, 0, 0, o.dpr, 0, 0); c.clearRect(0, 0, W, H);
