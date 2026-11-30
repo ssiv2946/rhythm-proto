@@ -510,7 +510,7 @@ function drawHUD(c, W, H, g, t, L0, now) {
   c.textBaseline = 'top'; c.textAlign = 'right'; c.fillStyle = '#fff'; c.font = '800 ' + Math.round(clamp(u * 4.2, 20, 40)) + 'px ' + FF;
   c.fillText(pad7(score), W - 14, 14);
   c.fillStyle = 'rgba(255,255,255,0.6)'; c.font = '600 ' + Math.round(clamp(u * 2.4, 12, 18)) + 'px ' + FF;
-  c.fillText((g.done ? g.sumPct / g.done : 100).toFixed(2) + '%', W - 14, 14 + clamp(u * 4.8, 24, 46));
+  c.fillText(fmtAcc(g.done ? g.sumPct / g.done : 100), W - 14, 14 + clamp(u * 4.8, 24, 46));
   c.textAlign = 'left'; c.fillStyle = 'rgba(255,255,255,0.45)'; c.font = '600 ' + Math.round(clamp(u * 2.3, 11, 16)) + 'px ' + FF;
   c.fillText(g.chart.title + '  [' + g.chart.version + ']', 14, 18);
 }
@@ -558,7 +558,7 @@ function drawIndicators(c, W, H, g, L0, now) {
   const cnt = g.counts, c100 = cnt[0], mid = cnt.slice(1, 11).reduce((a, b) => a + b, 0), brk = cnt[11];
   const y = H - S.trackerY * s, fs = Math.round(clamp(u * 2.6, 12, 19));
   c.save(); c.textBaseline = 'middle'; c.textAlign = 'center';
-  const accTxt = () => { c.fillStyle = '#fff'; c.font = '800 ' + Math.round(fs * 1.3) + 'px ' + FF; c.fillText(rate.toFixed(2) + '%', cx, y); };
+  const accTxt = () => { c.fillStyle = '#fff'; c.font = '800 ' + Math.round(fs * 1.3) + 'px ' + FF; c.fillText(fmtAcc(rate), cx, y); };
   const judTxt = (yy) => { c.font = '700 ' + fs + 'px ' + FF; c.fillStyle = '#ffe066'; c.textAlign = 'right'; c.fillText('MAX100% ' + c100, cx - 8, yy); c.textAlign = 'center'; c.fillStyle = '#ff9aa8'; c.fillText('·', cx, yy); c.textAlign = 'left'; c.fillStyle = '#ff6f8a'; c.fillText('90~1% ' + mid + '   BREAK ' + brk, cx + 8, yy); };
   if (m === 'in-acc' || m === 'both') accTxt();
   if (m === 'in-judge') judTxt(y);
@@ -566,7 +566,7 @@ function drawIndicators(c, W, H, g, L0, now) {
   if (m === 'out' || m === 'both') {
     const side = left > 170 || S.panelAlign === 'right' ? 'l' : 'r', px = side === 'l' ? left - 14 : left + pw + 14;
     c.textAlign = side === 'l' ? 'right' : 'left'; let yy = H - 520 * s;
-    c.font = '800 ' + Math.round(fs * 1.5) + 'px ' + FF; c.fillStyle = '#fff'; c.fillText(rate.toFixed(2) + '%', px, yy); yy += fs * 2.2;
+    c.font = '800 ' + Math.round(fs * 1.5) + 'px ' + FF; c.fillStyle = '#fff'; c.fillText(fmtAcc(rate), px, yy); yy += fs * 2.2;
     c.font = '700 ' + fs + 'px ' + FF;
     c.fillStyle = '#ffe066'; c.fillText('MAX 100%  ' + c100, px, yy); yy += fs * 1.6;
     c.fillStyle = '#ff9a5c'; c.fillText('MAX 90~1%  ' + mid, px, yy); yy += fs * 1.6;

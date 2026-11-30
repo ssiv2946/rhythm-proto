@@ -153,7 +153,7 @@ function mpResultView() {
   const pod = (r, i) => h('div', { class: 'mr-pod p' + (i + 1) + (r.uid === me ? ' me' : ''), style: '--gc:' + (GC[r.gr] || '#fff') },
     h('div', { class: 'mr-av' }, (r.name || '?').slice(0, 1).toUpperCase(), h('em', null, i + 1)),
     h('b', { class: 'mr-pn' }, r.name), h('span', { class: 'mr-ps' }, fmtScore(r.sc)),
-    h('small', null, (r.gr || '') + (r.rate !== undefined ? ' · ' + r.rate.toFixed(2) + '%' : '')), r.pf ? h('em', { class: 'mr-tag pf' }, 'PERFECT PLAY') : r.fc ? h('em', { class: 'mr-tag fc' }, 'FULL COMBO') : null, h('div', { class: 'mr-bar' }, h('u', null, i === 0 ? '1ST' : i === 1 ? '2ND' : '3RD')));
+    h('small', null, (r.gr || '') + (r.rate !== undefined ? ' · ' + fmtAcc(r.rate) : '')), r.pf ? h('em', { class: 'mr-tag pf' }, 'PERFECT PLAY') : r.fc ? h('em', { class: 'mr-tag fc' }, 'FULL COMBO') : null, h('div', { class: 'mr-bar' }, h('u', null, i === 0 ? '1ST' : i === 1 ? '2ND' : '3RD')));
   const win = allDone && fin.length >= 2 && !fin[0].ff ? h('div', { class: 'mr-win' }, mpCrown(), h('small', null, 'WINNER'), h('b', null, fin[0].name)) : null;
   const podium = allDone && fin.length >= 2 ? h('div', { class: 'mr-podium n' + Math.min(3, fin.length) }, [1, 0, 2].filter(i => fin[i]).map(i => pod(fin[i], i))) : null;
   const list = rows.map((r, i) => h('div', { class: 'mr-row' + (r.uid === me ? ' me' : '') + (r.dn ? '' : ' wait'), style: '--gc:' + (GC[r.gr] || 'var(--a2)') },
@@ -163,7 +163,7 @@ function mpResultView() {
       h('div', { class: 'mr-gr' }, r.gr || '-'),
       h('div', { class: 'mr-sc' }, h('b', null, fmtScore(r.sc)),
         h('div', { class: 'mr-rate' }, h('u', { style: 'width:' + Math.min(100, r.rate || 0) + '%' })),
-        h('small', null, (r.rate !== undefined ? r.rate.toFixed(2) + '%' : '') + ' · MAX COMBO ' + (r.mc || 0) + (r.cn ? ' / ' + r.cn : '')), r.ff ? h('em', { class: 'ff' }, '포기') : null)
+        h('small', null, (r.rate !== undefined ? fmtAcc(r.rate) : '') + ' · MAX COMBO ' + (r.mc || 0) + (r.cn ? ' / ' + r.cn : '')), r.ff ? h('em', { class: 'ff' }, '포기') : null)
     ] : h('div', { class: 'mr-wait' }, stale(r) ? '이탈' : '플레이 중', h('div', { class: 'mr-rate' }, h('u', { style: 'width:' + r.pg + '%' })))));
   return h('div', { class: 'mp-screen' },
     mpHead('RESULT', h('div', { class: 'mp-hbtn' }, h('button', { class: 'btn pri', onclick: mpBackToRoom }, '방으로 돌아가기'))),
@@ -260,7 +260,7 @@ function mpOppIngest() {
 function mpOppTexts(rows) {
   if (!MP.opp) return;
   rows.forEach((r, i) => { const o = MP.opp[r.uid]; if (!o) return;
-    o.rk.textContent = i + 1; o.nm.textContent = r.name; o.sc.textContent = mpRun(r).toFixed(2) + '%';
+    o.rk.textContent = i + 1; o.nm.textContent = r.name; o.sc.textContent = fmtAcc(mpRun(r));
     o.ss.textContent = fmtScore(r.sc); { const mm = rows.find(x => x.uid === CLOUD.user.uid), dd = mm ? r.sc - mm.sc : 0; o.df.textContent = mm ? (dd > 0 ? '+' : dd < 0 ? '-' : '±') + Math.abs(dd) : ''; o.df.className = dd > 0 ? 'up' : dd < 0 ? 'dn' : ''; } o.tg.textContent = o.K ? o.K + 'B' : ''; o.ft.style.setProperty('--pg', (r.dn ? 100 : r.pg) + '%'); o.ft.textContent = r.dn ? (r.ff ? '포기' : '완주') : (o.el.classList.contains('txt') ? (r.cb > 1 ? r.cb + ' COMBO' : r.pg + '%') : ''); o.el.classList.toggle('dn', !!r.dn); });
 }
 function mpOppLoop() {

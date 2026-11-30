@@ -132,7 +132,7 @@ function curChart() {
   const ds = diffsOf(g, SEL.K); SEL.ci = clamp(SEL.ci, 0, ds.length - 1); return ds[SEL.ci];
 }
 const gradeOfRate = r => r >= 98 ? 'S' : r >= 90 ? 'A' : r >= 80 ? 'B' : r >= 70 ? 'C' : 'D';
-const fmtRate = r => r.toFixed(2) + '%';
+const fmtRate = fmtAcc;
 const fmtScore = s => String(Math.round(s)).padStart(6, '0');
 
 function showSelect() {
@@ -397,7 +397,7 @@ async function importFiles(files) {
     }
   } catch (e) { toast('불러오기에 실패했어요: ' + (e && e.message ? e.message : e)); }
   show('#ovLoad', false); $('#ovLoad .box').textContent = '불러오는 중…';
-  if (added) { refreshGroups(firstGid); SEL.ci = 0; SEL.K = null; renderSelect(); if (isShown('#home')) renderHome(); if (typeof mpOnLibraryChanged === 'function') mpOnLibraryChanged(); toast(added + '개 채보를 불러왔어요' + (skipped ? ' (4~8키 외 ' + skipped + '개 제외)' : '')); }
+  if (added) { if (typeof cloudApplyRecords === 'function') cloudApplyRecords(); refreshGroups(firstGid); SEL.ci = 0; SEL.K = null; renderSelect(); if (isShown('#home')) renderHome(); if (typeof mpOnLibraryChanged === 'function') mpOnLibraryChanged(); toast(added + '개 채보를 불러왔어요' + (skipped ? ' (4~8키 외 ' + skipped + '개 제외)' : '')); }
   else toast('쓸 수 있는 채보를 찾지 못했어요 (.osz 또는 mania .osu + 음원)');
 }
 async function loadUserCharts() {
@@ -413,6 +413,7 @@ async function loadUserCharts() {
       r = null;
     } catch (e) { /* 깨진 항목은 건너뜀 */ }
   }
+  if (typeof cloudApplyRecords === 'function') cloudApplyRecords();
   if (isShown('#select')) { refreshGroups(); renderSelect(); }
 }
 

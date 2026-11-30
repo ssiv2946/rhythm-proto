@@ -339,6 +339,7 @@ async function fillBuiltinLevels() {
     }
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
+  if (typeof cloudApplyRecords === 'function') cloudApplyRecords();
   if (typeof refreshGroups === 'function') { refreshGroups(); if (typeof isShown === 'function' && isShown('#select')) renderSelect(); }
 }
 

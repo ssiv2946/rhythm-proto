@@ -3,6 +3,8 @@ const FF = '"Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Malgun 
 /* ===== 공용 유틸 ===== */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+/* 정확도 표시: 반올림하지 않고 소수 둘째 자리에서 버림 (99.9999% → 99.99%, 100.00%는 전부 PERFECT일 때만) */
+const fmtAcc = r => (Math.floor(r * 100 + 1e-7) / 100).toFixed(2) + '%';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const r1 = v => Math.round(v * 10) / 10;
 
