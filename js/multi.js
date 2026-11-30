@@ -262,7 +262,7 @@ function mpPaintJackets(root) {
 function mpSetBg(grp) {
   const root = $('#mp'); if (!root) return;
   if (!grp) { root.classList.remove('hasbg'); return; }
-  const put = u => { if (u) { const v = 'url("' + u + '")'; if (root.style.getPropertyValue('--bgimg') !== v) root.style.setProperty('--bgimg', v); root.classList.add('hasbg'); } else root.classList.remove('hasbg'); };
+  const put = u => { if (u) { if (root['_bg--bgimg'] !== u) setBg(root, '--bgimg', u); root.classList.add('hasbg'); } else root.classList.remove('hasbg'); };
   if (IMG.has(grp.gid)) put(IMG.get(grp.gid)); else groupImg(grp).then(put);
 }
 function mpPvToggle(g) { if (PV.playing && PV.gid === g.gid) { previewStop(); MP.pvOff = g.gid; } else { MP.pvOff = ''; previewForce(g); } }

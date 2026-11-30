@@ -26,7 +26,7 @@ function renderHome() {
     h('div', { style: { flex: 1 } }), accountBtn(), h('em', null, '플레이 ' + STATS.plays + '회'));
   root.append(h('div', { class: 'hm-logo' }, h('b', null, 'MAXIA'), h('span', null, 'KEY RHYTHM')), menu, foot);
   root.classList.toggle('hasbg', !!(g && IMG.get(g.gid)));
-  if (g) groupImg(g).then(u => { if (u && isShown('#home') && curGroup() === g) { root.style.setProperty('--bgimg', 'url("' + u + '")'); root.classList.add('hasbg'); } });
+  if (g) groupImg(g).then(u => { if (u && isShown('#home') && curGroup() === g) { setBg(root, '--bgimg', u); root.classList.add('hasbg'); } });
 }
 window.addEventListener('keydown', e => {
   if (G || !isShown('#home') || isShown('#gp') || isShown('#opt') || isShown('#rec') || isShown('#mp') || isShown('#ovCal') || isShown('#ovLoad')) return;

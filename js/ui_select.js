@@ -14,9 +14,53 @@ function groupImg(g) {
   const p = c ? c.img().then(u => { IMG.set(g.gid, u); return u; }) : (IMG.set(g.gid, null), Promise.resolve(null));
   return p;
 }
+
+/* ---------- 줄여 쓰는 이미지 (램 절약) ----------
+   커버 원본(보통 1920×1080)을 그대로 화면에 올리면 52px짜리 목록 썸네일 하나도 8MB 넘게 디코딩돼서 곡이 많으면 램이 수백 MB~GB로 늘어남.
+   → 쓰임새에 맞게 줄인 작은 JPEG를 만들어 쓰고(목록 192px · 큰 커버/배경 640px), 원본은 플레이 배경에만 사용. 동시에 3개까지만 만들어 순간 부담도 줄임. */
+const THUMB = new Map(), THUMB_URL = new Map(), THUMB_Q = []; let thumbBusy = 0;
+function thumbNow(url, px) { return THUMB_URL.get(px + '|' + url) || null; }
+function thumbFor(url, px) {
+  const k = px + '|' + url; if (THUMB.has(k)) return THUMB.get(k);
+  const p = new Promise(res => { THUMB_Q.push({ url, px, k, res }); thumbPump(); });
+  THUMB.set(k, p); return p;
+}
+function thumbPump() {
+  while (thumbBusy < 3 && THUMB_Q.length) {
+    const j = THUMB_Q.shift(); thumbBusy++;
+    const fin = u => { thumbBusy--; THUMB_URL.set(j.k, u); j.res(u); thumbPump(); };
+    const viaImage = () => {
+      const im = new Image(); im.crossOrigin = 'anonymous'; im.decoding = 'async';
+      const done = u => { im.onload = im.onerror = null; im.removeAttribute('src'); fin(u); };
+      im.onload = () => {
+        try {
+          const w = im.naturalWidth, hh = im.naturalHeight, s = Math.min(1, j.px / Math.max(w, hh)), cw = Math.max(1, Math.round(w * s)), ch = Math.max(1, Math.round(hh * s));
+          const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; cv.getContext('2d').drawImage(im, 0, 0, cw, ch);
+          cv.toBlob(b => { cv.width = cv.height = 0; done(b ? URL.createObjectURL(b) : j.url); }, 'image/jpeg', 0.82);
+        } catch (e) { done(j.url); }
+      };
+      im.onerror = () => done(j.url); im.src = j.url;
+    };
+    // 가능하면 디코딩 단계에서 바로 줄여서 받음(원본 크기 비트맵을 만들지 않음). 안 되면 기존 방식
+    if (typeof createImageBitmap === 'function') {
+      fetch(j.url).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(bl => createImageBitmap(bl, { resizeWidth: j.px, resizeQuality: 'medium' })).then(bm => {
+        const cv = document.createElement('canvas'); cv.width = bm.width; cv.height = bm.height; cv.getContext('2d').drawImage(bm, 0, 0); bm.close();
+        cv.toBlob(b => { cv.width = cv.height = 0; fin(b ? URL.createObjectURL(b) : j.url); }, 'image/jpeg', 0.82);
+      }).catch(viaImage);
+    } else viaImage();
+  }
+}
+const thumbPx = el => el.classList.contains('jk') ? 192 : el.classList.contains('sm') ? 320 : 640;
+/* 요소의 배경(--bgimg 등 CSS 변수)을 줄인 이미지로 */
+function setBg(root, prop, url) {
+  if (!root || !url) return; root['_bg' + prop] = url;
+  const set = t => { if (root['_bg' + prop] === url) root.style.setProperty(prop, 'url("' + t + '")'); };
+  const n = thumbNow(url, 640); if (n) set(n); else thumbFor(url, 640).then(set);
+}
 function paintImg(el, url) {
-  if (!el) return;
-  if (url && el.dataset.pu !== url) { el.style.backgroundImage = 'url("' + url + '")'; el.classList.add('hasimg'); el.dataset.pu = url; }
+  if (!el || !url || el.dataset.pu === url) return; el.dataset.pu = url;
+  const px = thumbPx(el), put = t => { if (el.dataset.pu === url) { el.style.backgroundImage = 'url("' + t + '")'; el.classList.add('hasimg'); } };
+  const n = thumbNow(url, px); if (n) put(n); else thumbFor(url, px).then(put);
 }
 function inView(e) {
   const l = e.closest('.song-list'); if (!l) return true;
@@ -29,16 +73,18 @@ function jgEls(root, gid) { try { return $$('[data-jg="' + CSS.escape(gid) + '"]
 function applyImages() {
   const root = $('#select'), cur = curGroup(), by = new Map();
   $$('[data-jg]', root).forEach(e => { const a = by.get(e.dataset.jg); if (a) a.push(e); else by.set(e.dataset.jg, [e]); });   // 한 번에 gid별로 묶기 (곡마다 전체를 다시 훑으면 곡 수² 만큼 느려짐)
+  const vis = isShown('#select');   // 숨겨진 화면은 위치가 전부 0이라 '화면 안'으로 오인돼 모든 곡 그림을 불러오던 문제
   SEL.groups.forEach(s => {
     const ids = by.get(s.gid) || [];
     if (!ids.length && s !== cur) return;
+    if (!vis && s !== cur) return;
     if (s !== cur && !IMG.has(s.gid) && !ids.some(inView)) return;   // 화면 근처 곡만 그림 요청 (요청 수 절약)
     groupImg(s).then(async u => {
       if (!u) return;
       jgEls($('#select'), s.gid).forEach(e => paintImg(e, u));
-      if (curGroup() === s) $('#select').style.setProperty('--bgimg', 'url("' + u + '")'), $('#select').classList.add('hasbg');
+      if (curGroup() === s) setBg($('#select'), '--bgimg', u), $('#select').classList.add('hasbg');
       if (!THEME.has(s.gid)) {
-        const t = await extractTheme(u); if (t) THEME.set(s.gid, t);
+        const t = await extractTheme(await thumbFor(u, 192)); if (t) THEME.set(s.gid, t);
         $$('.song[data-gid]', $('#select')).filter(e => e.dataset.gid === s.gid).forEach(e => e.style.setProperty('--sh', Math.round(themeOf(s).h)));
         if (curGroup() === s) setTheme(themeOf(s));
       }
@@ -138,7 +184,7 @@ function mkGrpRow(s, i) {
 function selectTail(root, g, ch, light) {
   root.classList.toggle('pv', PV.playing);
   root.classList.toggle('hasbg', !!(g && IMG.get(g.gid)));
-  if (g && IMG.get(g.gid)) root.style.setProperty('--bgimg', 'url("' + IMG.get(g.gid) + '")');
+  if (g && IMG.get(g.gid)) setBg(root, '--bgimg', IMG.get(g.gid));
   if (light) { const u = IMG.get(g.gid); if (u) jgEls(root, g.gid).forEach(e => paintImg(e, u)); onListScroll(); }   // 키를 꾹 누르는 중에는 현재 곡만 바로 칠하고 나머지는 멈춘 뒤 한 번에
   else applyImages();
   if (ch && !getLen(ch)) { const cid = ch.id; (ch.dur ? ch.dur() : ch.load().then(b => b.duration)).then(dur => { setLen(ch, dur); const cur = curChart(); const el = $('.glen'); if (el && cur && cur.id === cid) el.textContent = '♪ ' + fmtLen(dur); }).catch(() => {}); }
@@ -283,7 +329,7 @@ function renderResult(res, isNew, prev) {
       h('button', { class: 'btn', onclick: showSelect }, '곡 선택'),
       h('button', { class: 'btn pri', onclick: () => startSong(ch) }, '다시하기')));
   show('#result');
-  groupImg(SEL.groups[SEL.gi]).then(u => { if (!u) return; paintImg($('.jacket.sm', root), u); root.style.setProperty('--rbg', 'url("' + u + '")'); root.classList.add('hasbg'); });
+  groupImg(SEL.groups[SEL.gi]).then(u => { if (!u) return; paintImg($('.jacket.sm', root), u); setBg(root, '--rbg', u); root.classList.add('hasbg'); });
   const t0 = performance.now(), dur = 1300, ringEl = $('.ring', root);
   (function step(now) {
     if (!isShown('#result')) return;
