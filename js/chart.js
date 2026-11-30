@@ -2,27 +2,28 @@
 /* ===== 채보: .osz 읽기, .osu 파서, 저장, 데모 곡 ===== */
 
 /* ---- zip (외부 라이브러리 없이) ---- */
-async function openZip(buf) {
+/* zip을 통째로 메모리에 올리지 않고(.osz 하나가 수십 MB일 수 있음) Blob에서 필요한 조각만 읽음 → 곡이 많아도 램을 거의 안 씀 */
+async function openZip(src) {
   if (typeof DecompressionStream === 'undefined') throw new Error('이 브라우저는 압축 해제를 지원하지 않아요 (최신 Chrome/Safari 필요)');
-  const dv = new DataView(buf); let eocd = -1;
-  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 22 - 65535); i--) {
-    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
-  }
+  const blob = src instanceof Blob ? src : new Blob([src]), size = blob.size;
+  const tl = Math.min(size, 22 + 65535), tail = new DataView(await blob.slice(size - tl).arrayBuffer()); let eocd = -1;
+  for (let i = tl - 22; i >= 0; i--) { if (tail.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
   if (eocd < 0) throw new Error('zip 형식이 아니에요');
-  const count = dv.getUint16(eocd + 10, true), cdOff = dv.getUint32(eocd + 16, true);
-  const td = new TextDecoder('utf-8'); const entries = []; let p = cdOff;
+  const count = tail.getUint16(eocd + 10, true), cdSize = tail.getUint32(eocd + 12, true), cdOff = tail.getUint32(eocd + 16, true);
+  const dv = new DataView(await blob.slice(cdOff, cdOff + cdSize).arrayBuffer()), buf = dv.buffer;
+  const td = new TextDecoder('utf-8'); const entries = []; let p = 0;
   for (let i = 0; i < count; i++) {
-    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    if (p + 46 > dv.byteLength || dv.getUint32(p, true) !== 0x02014b50) break;
     const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), usize = dv.getUint32(p + 24, true);
     const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
     entries.push({ name: td.decode(new Uint8Array(buf, p + 46, nlen)), method, csize, usize, lho });
     p += 46 + nlen + elen + clen;
   }
   async function read(e) {
-    const nl = dv.getUint16(e.lho + 26, true), el = dv.getUint16(e.lho + 28, true);
-    const raw = new Uint8Array(buf, e.lho + 30 + nl + el, e.csize);
-    if (e.method === 0) return raw.slice().buffer;
-    if (e.method === 8) return await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+    const lh = new DataView(await blob.slice(e.lho, e.lho + 30).arrayBuffer()), nl = lh.getUint16(26, true), el = lh.getUint16(28, true);
+    const part = blob.slice(e.lho + 30 + nl + el, e.lho + 30 + nl + el + e.csize);
+    if (e.method === 0) return part.arrayBuffer();
+    if (e.method === 8) return await new Response(part.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
     throw new Error('지원하지 않는 압축 방식이에요');
   }
   return { entries, read };
@@ -120,7 +121,7 @@ async function parseFiles(files) {
   for (const f of files) {
     const low = f.name.toLowerCase();
     if (low.endsWith('.osz') || low.endsWith('.zip')) {
-      const z = await openZip(await f.arrayBuffer());
+      const z = await openZip(f);
       for (const e of z.entries) { if (e.name.endsWith('/')) continue; pool.push({ name: e.name.split('/').pop(), size: e.usize, read: () => z.read(e) }); }
     } else pool.push({ name: f.name, size: f.size, read: () => f.arrayBuffer() });
   }
@@ -135,6 +136,7 @@ async function parseFiles(files) {
       img: im ? () => { if (!imgCache.has(im)) imgCache.set(im, im.read().then(b => URL.createObjectURL(new Blob([b], { type: /\.png$/i.test(im.name) ? 'image/png' : 'image/jpeg' }))).catch(() => null)); return imgCache.get(im); } : null,
       title: c.title, artist: c.artist, version: c.version, preview: c.preview, ...fileLevel(c), keys: c.keys, notes: c.notes, bpm: c.bpm, level: computeLevel(c.notes),
       load: () => bufLoad(a, () => a.read().then(decode)),
+      pvKey: a, pvBlob: async () => { const b = await a.read(), ext = (a.name.split('.').pop() || '').toLowerCase(); return new Blob([b], { type: ext === 'mp3' ? 'audio/mpeg' : ext === 'ogg' ? 'audio/ogg' : ext === 'wav' ? 'audio/wav' : '' }); },   // 미리듣기용(통째로 디코딩하지 않고 스트리밍 재생)
       dur: () => { if (!durCache.has(a)) durCache.set(a, (async () => { const b = await a.read(), ext = (a.name.split('.').pop() || '').toLowerCase(), u = URL.createObjectURL(new Blob([b], { type: ext === 'mp3' ? 'audio/mpeg' : ext === 'ogg' ? 'audio/ogg' : ext === 'wav' ? 'audio/wav' : '' })); try { return await metaDuration(u); } finally { URL.revokeObjectURL(u); } })().catch(() => bufLoad(a, () => a.read().then(decode)).then(x => x.duration))); return durCache.get(a); },
       audioKey: () => { if (!akCache.has(a)) akCache.set(a, audioHash(a, c)); return akCache.get(a); }
     });
@@ -146,6 +148,8 @@ async function parseFiles(files) {
 function idb() { return new Promise((res, rej) => { try { const r = indexedDB.open('rhythm-proto', 1); r.onupgradeneeded = () => r.result.createObjectStore('sets', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }); }
 async function dbPut(rec) { try { const db = await idb(); await new Promise((res, rej) => { const tx = db.transaction('sets', 'readwrite'); tx.objectStore('sets').put(rec); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); return true; } catch (e) { return false; } }
 async function dbAll() { try { const db = await idb(); return await new Promise((res, rej) => { const r = db.transaction('sets').objectStore('sets').getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); } catch (e) { return []; } }
+async function dbKeys() { try { const db = await idb(); return await new Promise((res, rej) => { const r = db.transaction('sets').objectStore('sets').getAllKeys(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); } catch (e) { return []; } }
+async function dbGet(id) { try { const db = await idb(); return await new Promise((res, rej) => { const r = db.transaction('sets').objectStore('sets').get(id); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); } catch (e) { return null; } }
 async function dbDel(id) { try { const db = await idb(); await new Promise((res, rej) => { const tx = db.transaction('sets', 'readwrite'); tx.objectStore('sets').delete(id); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } catch (e) {} }
 
 /* ---- 최고 기록 / 통계 ---- */
@@ -304,6 +308,7 @@ async function loadChartSource(root, pre) {
             if (!r.ok) throw new Error('HTTP ' + r.status);
             return r.arrayBuffer();
           }).then(decode)),
+          audioUrl,
           dur: () => metaDuration(audioUrl).catch(() => bufLoad(audioUrl, () => fetch(audioUrl).then(r => r.arrayBuffer()).then(decode)).then(x => x.duration)),
           loadNotes: async () => {
             if (!item.notes) {

@@ -38,7 +38,7 @@ function blip() {
 /* 디코딩된 음원(AudioBuffer)은 3분짜리 한 곡이 60MB 넘게 차지하므로, 한 번 불러온 곡을 전부 쥐고 있으면 곡을 훑어볼수록 램이 끝없이 늘어남.
    → 최근에 쓴 곡 몇 개만 남기고(용량 기준) 오래된 것부터 버림. 지금 재생 중인 곡은 재생 쪽이 따로 붙들고 있어서 안전. */
 const BUFC = new Map();   // key → { p: Promise<AudioBuffer>, bytes }
-const BUF_BUDGET = (() => { let mob = false; try { mob = matchMedia('(pointer:coarse)').matches; } catch (e) {} const dm = navigator.deviceMemory || 4; return (mob || dm <= 4 ? 100 : 200) * 1048576; })();
+const BUF_BUDGET = (() => { let mob = false; try { mob = matchMedia('(pointer:coarse)').matches; } catch (e) {} const dm = navigator.deviceMemory || 4; return (mob || dm <= 4 ? 90 : 160) * 1048576; })();
 function bufTrim() {
   let tot = 0; for (const e of BUFC.values()) tot += e.bytes;
   for (const [k, e] of BUFC) { if (tot <= BUF_BUDGET || BUFC.size <= 1) break; BUFC.delete(k); tot -= e.bytes; }

@@ -387,13 +387,13 @@ async function importFiles(files) {
   try {
     for (const b of batches) {
       const pid = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-      const bufs = await Promise.all(b.map(async f => ({ name: f.name, buf: await f.arrayBuffer() })));
-      const charts = await parseFiles(bufs.map(x => new File([x.buf], x.name)));
+      const fls = await Promise.all(b.map(async f => new File([await f.arrayBuffer()], f.name)));   // 사본을 브라우저 저장소(Blob)로 옮겨 두면 원본 파일이 지워져도 안전하고, 자바스크립트 메모리엔 안 남음
+      const charts = await parseFiles(fls);
       if (!charts.length) continue;
       skipped += registerUser(pid, charts);
       const mine = userCharts.filter(c => c.pid === pid); if (!mine.length) continue;
       added += mine.length; if (!firstGid) firstGid = pid + '|' + mine[0].title;
-      await dbPut({ id: pid, files: bufs });
+      if (!(await dbPut({ id: pid, files: fls.map(f => ({ name: f.name, blob: f })) }))) await dbPut({ id: pid, files: await Promise.all(fls.map(async f => ({ name: f.name, buf: await f.arrayBuffer() }))) });
     }
   } catch (e) { toast('불러오기에 실패했어요: ' + (e && e.message ? e.message : e)); }
   show('#ovLoad', false); $('#ovLoad .box').textContent = '불러오는 중…';
@@ -401,12 +401,16 @@ async function importFiles(files) {
   else toast('쓸 수 있는 채보를 찾지 못했어요 (.osz 또는 mania .osu + 음원)');
 }
 async function loadUserCharts() {
-  const recs = await dbAll();
-  for (const r of recs) {
+  const ids = await dbKeys();
+  for (const id of ids) {          // 한 곡 세트씩 읽고 바로 처리 (전부를 한꺼번에 메모리에 올리지 않음)
     try {
-      const files = (r.files || (r.buf ? [{ name: r.name, buf: r.buf }] : [])).map(x => new File([x.buf], x.name));
+      let r = await dbGet(id); if (!r) continue;
+      const legacy = (r.files || []).some(x => x.buf) || !!r.buf;
+      const files = (r.files || (r.buf ? [{ name: r.name, buf: r.buf }] : [])).map(x => x.blob ? (x.blob instanceof File ? x.blob : new File([x.blob], x.name)) : new File([x.buf], x.name));
       const charts = await parseFiles(files);
       registerUser(r.id, charts);
+      if (legacy) dbPut({ id: r.id, files: files.map(f => ({ name: f.name, blob: f })) });   // 예전 방식(ArrayBuffer)으로 저장된 건 Blob으로 바꿔 저장 → 다음부터 램을 안 씀
+      r = null;
     } catch (e) { /* 깨진 항목은 건너뜀 */ }
   }
   if (isShown('#select')) { refreshGroups(); renderSelect(); }

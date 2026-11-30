@@ -22,6 +22,55 @@ function previewStop(fast) {
   }
   pvMark(false);
 }
+/* 미리듣기는 곡 전체를 디코딩(곡당 60MB 이상)하지 않고 <audio>로 스트리밍 재생 → 램·CPU 절약. 안 되면 예전 방식(디코딩)으로 */
+const PVU = new Map();
+function pvUrlFor(c) {
+  if (c.audioUrl) return Promise.resolve(c.audioUrl);
+  if (!c.pvBlob) return Promise.resolve(null);
+  const k = c.pvKey || c;
+  if (PVU.has(k)) { const p = PVU.get(k); PVU.delete(k); PVU.set(k, p); return p; }
+  const p = c.pvBlob().then(b => URL.createObjectURL(b)); PVU.set(k, p);
+  while (PVU.size > 3) { const [ok, op] = PVU.entries().next().value; PVU.delete(ok); op.then(u => URL.revokeObjectURL(u)).catch(() => {}); }
+  return p;
+}
+async function pvGo(c, tk) {
+  try {
+    const url = await pvUrlFor(c).catch(() => null);
+    if (tk !== PV.tk) return;
+    if (AC && AC.state === 'suspended') { await AC.resume().catch(() => {}); }
+    if (url) pvStartMedia(url, c, tk); else await pvFallback(c, tk);
+  } catch (e) { /* 음원을 못 읽으면 조용히 건너뜀 */ }
+}
+async function pvFallback(c, tk) { try { const buf = await c.load(); if (tk !== PV.tk) return; if (AC && AC.state === 'suspended') await AC.resume().catch(() => {}); pvStart(buf, c, tk); } catch (e) {} }
+function pvStartMedia(url, c, tk) {
+  if (tk !== PV.tk || !(isShown('#select') || isShown('#mp'))) return;
+  audio();
+  const el = new Audio(); el.preload = 'auto'; el.crossOrigin = 'anonymous';
+  let ms = null, gn = null, done = false, timer = 0;
+  const kill = () => { clearTimeout(timer); el.onerror = el.onloadedmetadata = el.onplaying = null; try { el.pause(); } catch (e) {} try { el.removeAttribute('src'); el.load(); } catch (e) {} try { ms && ms.disconnect(); gn && gn.disconnect(); } catch (e) {} };
+  const fallback = () => { if (done) return; done = true; kill(); if (tk === PV.tk) pvFallback(c, tk); };
+  timer = setTimeout(fallback, 6000);
+  el.onerror = fallback;
+  el.onloadedmetadata = () => {
+    if (tk !== PV.tk) { done = true; kill(); return; }
+    const dur = el.duration; if (!(dur > 1) || !isFinite(dur)) return fallback();
+    const len = Math.min(PV_LEN, dur); let off = c.preview > 0 ? c.preview / 1000 : (c.pid ? dur * 0.35 : 0);
+    if (off + len > dur - 0.5) off = Math.max(0, dur - len - 0.5);
+    try { ms = AC.createMediaElementSource(el); gn = AC.createGain(); ms.connect(gn); gn.connect(bgmBus); } catch (e) { return fallback(); }
+    el.onplaying = () => {
+      el.onplaying = null; if (done) return;
+      if (tk !== PV.tk) { done = true; kill(); return; }
+      done = true; clearTimeout(timer);
+      const t = AC.currentTime + 0.02, fi = 0.9, fo = 1.4;
+      gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(1, t + fi); gn.gain.setValueAtTime(1, t + len - fo); gn.gain.linearRampToValueAtTime(0, t + len);
+      PV.src = { stop: tt => setTimeout(kill, Math.max(0, (tt - AC.currentTime) * 1000)) }; PV.gain = gn; pvMark(true);
+      PV.loopT = setTimeout(() => { if (tk !== PV.tk) return; const old = PV.src; PV.src = null; if (old) old.stop(AC.currentTime); pvStartMedia(url, c, tk); }, (len + 0.35) * 1000);
+    };
+    try { el.currentTime = off; } catch (e) {}
+    el.play().catch(fallback);
+  };
+  el.src = url;
+}
 function pvStart(buf, c, tk) {
   if (tk !== PV.tk || !(isShown('#select') || isShown('#mp'))) return;
   audio();
@@ -43,20 +92,13 @@ function previewFor(g) {
   if (g.gid === PV.gid) return;
   previewStop(true); PV.gid = g.gid;
   const tk = PV.tk, c = g.charts[0];
-  PV.timer = setTimeout(async () => {
-    try {
-      const buf = await c.load();
-      if (tk !== PV.tk) return;
-      if (AC && AC.state === 'suspended') { await AC.resume().catch(() => {}); }
-      pvStart(buf, c, tk);
-    } catch (e) { /* 음원을 못 읽으면 조용히 건너뜀 */ }
-  }, PV_DELAY);
+  PV.timer = setTimeout(() => pvGo(c, tk), PV_DELAY);
 }
 /* 설정(S.preview)과 상관없이 바로 재생 — 멀티 로비의 미리듣기 버튼용 */
 function previewForce(g) {
   if (!g) return; previewStop(true); PV.gid = g.gid;
   const tk = PV.tk, c = g.charts[0];
-  (async () => { try { const buf = await c.load(); if (tk !== PV.tk) return; if (AC && AC.state === 'suspended') await AC.resume().catch(() => {}); pvStart(buf, c, tk); } catch (e) {} })();
+  pvGo(c, tk);
 }
 function previewToggle() {
   S.preview = !S.preview; saveS();
