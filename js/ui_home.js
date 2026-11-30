@@ -15,7 +15,7 @@ function renderHome() {
   setTheme(themeOf(g));
   root.innerHTML = '';
   const menu = h('div', { class: 'hm-menu' },
-    h('button', { class: 'hm-btn main', onclick: homeToSelect }, h('b', null, 'SINGLE'), h('small', null, '혼자 플레이 · 곡 선택'), h('kbd', null, 'Enter')),
+    h('button', { class: 'hm-btn main', onclick: homeToSelect }, h('b', null, 'SINGLE'), h('small', null, '혼자 플레이 · 곡 선택'), h('i', { class: 'soon beta' }, 'Enter')),
     h('button', { class: 'hm-btn', onclick: openMulti }, h('b', null, 'MULTI'), h('small', null, '친구와 실시간 대결'), h('i', { class: 'soon beta' }, 'BETA')),
     h('div', { class: 'hm-row' },
       h('button', { class: 'hm-btn', onclick: openRecords }, h('b', null, '★ 내 기록'), h('small', null, '최고 점수')),

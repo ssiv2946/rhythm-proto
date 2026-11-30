@@ -16,7 +16,7 @@ function groupImg(g) {
 }
 function paintImg(el, url) {
   if (!el) return;
-  if (url) { el.style.backgroundImage = 'url("' + url + '")'; el.classList.add('hasimg'); }
+  if (url && el.dataset.pu !== url) { el.style.backgroundImage = 'url("' + url + '")'; el.classList.add('hasimg'); el.dataset.pu = url; }
 }
 function inView(e) {
   const l = e.closest('.song-list'); if (!l) return true;
@@ -25,15 +25,17 @@ function inView(e) {
 }
 let _imgT = 0;
 function onListScroll() { clearTimeout(_imgT); _imgT = setTimeout(() => { if (isShown('#select')) applyImages(); }, 120); }
+function jgEls(root, gid) { try { return $$('[data-jg="' + CSS.escape(gid) + '"]', root); } catch (e) { return $$('[data-jg]', root).filter(e => e.dataset.jg === gid); } }
 function applyImages() {
-  const root = $('#select'), cur = curGroup();
+  const root = $('#select'), cur = curGroup(), by = new Map();
+  $$('[data-jg]', root).forEach(e => { const a = by.get(e.dataset.jg); if (a) a.push(e); else by.set(e.dataset.jg, [e]); });   // 한 번에 gid별로 묶기 (곡마다 전체를 다시 훑으면 곡 수² 만큼 느려짐)
   SEL.groups.forEach(s => {
-    const ids = $$('[data-jg]', root).filter(e => e.dataset.jg === s.gid);
+    const ids = by.get(s.gid) || [];
     if (!ids.length && s !== cur) return;
     if (s !== cur && !IMG.has(s.gid) && !ids.some(inView)) return;   // 화면 근처 곡만 그림 요청 (요청 수 절약)
     groupImg(s).then(async u => {
       if (!u) return;
-      $$('[data-jg]', $('#select')).filter(e => e.dataset.jg === s.gid).forEach(e => paintImg(e, u));
+      jgEls($('#select'), s.gid).forEach(e => paintImg(e, u));
       if (curGroup() === s) $('#select').style.setProperty('--bgimg', 'url("' + u + '")'), $('#select').classList.add('hasbg');
       if (!THEME.has(s.gid)) {
         const t = await extractTheme(u); if (t) THEME.set(s.gid, t);
@@ -92,6 +94,78 @@ function showSelect() {
   refreshGroups(); renderSelect();
 }
 
+function buildDetail() {
+  const g = curGroup(), ch = curChart();
+  const det = h('div', { class: 'detail-pane' });
+  if (g && ch) {
+    const ks = groupKeys(g), ds = diffsOf(g, SEL.K), b = BEST[ch.id];
+    det.append(
+      h('div', { class: 'jacket', 'data-jg': g.gid }, h('span', null, g.title.slice(0, 1).toUpperCase()), h('i', { class: 'bpm' }, g.bpm ? 'BPM ' + Math.round(g.bpm) : ''), h('div', { class: 'eq' }, h('s'), h('s'), h('s'), h('s'))),
+      h('div', { class: 'meta' }, h('h1', null, g.title), h('p', null, g.artist || '—'), h('p', { class: 'glen' }, getLen(ch) ? '♪ ' + fmtLen(getLen(ch)) : '')),
+      h('div', { class: 'ktabs2' }, ks.map(k => h('button', { class: 'kt' + (k === SEL.K ? ' on' : ''), onclick: () => { SEL.K = k; SEL.ci = 0; renderSelect(); } }, k + 'K'))),
+      h('div', { class: 'diffs' }, ds.map((d, i) => h('button', { class: 'df' + (i === SEL.ci ? ' on' : ''), onclick: () => { SEL.ci = i; renderSelect(); } }, h('small', null, d.version), h('b', null, lvTxt(d)), h('i', null, (d.notes ? d.notes.length : d.noteCount || 0) + ' notes')))),
+      h('div', { class: 'best' + (b ? '' : ' none') },
+        b ? [h('div', { class: 'bg', style: { color: GRADE_COL[b.grade] } }, b.grade), h('div', { class: 'bs' }, h('b', null, fmtScore(b.score)), h('span', null, fmtRate(b.rate) + ' · MAX COMBO ' + b.combo + (b.perfect ? ' · PERFECT' : b.full ? ' · FULL COMBO' : '')))]
+          : h('span', null, '아직 기록이 없어요')),
+      h('div', { class: 'quick' },
+        h('button', { class: 'qc', onclick: () => openGP('play', 'option', 'select') }, h('small', null, 'SPEED'), h('b', null, S.speed.toFixed(1))),
+        h('button', { class: 'qc', onclick: () => openGP('play', 'option', 'select') }, h('small', null, 'RANDOM'), h('b', null, NAME_RANDOM[S.random])),
+        h('button', { class: 'qc', onclick: () => openGP('play', 'option', 'select') }, h('small', null, 'FADER'), h('b', null, NAME_FADER[S.fader])),
+        h('button', { class: 'qc', onclick: () => openGP('play', 'sync', 'select') }, h('small', null, 'SYNC'), h('b', null, (S.offset > 0 ? '+' : '') + S.offset))),
+      h('button', { class: 'start', onclick: startSelected }, 'START', h('small', null, 'Enter')));
+  } else det.append(h('div', { class: 'empty' }, '곡을 불러와 주세요'));
+  return det;
+}
+/* 목록의 한 줄 (선택 표시는 만들 때의 현재 선택 기준) */
+function mkLvRow(r) {
+  const s = r.g, c = r.c, on = c === curChart(), isUser = !!(s.pid && !s.builtin), bs = (BEST[c.id] || {}).score || 0;
+  return h('div', { class: 'song lvrow' + (on ? ' on' : ''), 'data-gid': s.gid, style: { '--sh': Math.round(themeOf(s).h) }, onclick: () => { if (r.c === curChart()) return startSelected(); selectRow(r); selectLight(); } },
+    h('div', { class: 'jk', 'data-jg': s.gid }, h('span', null, s.title.slice(0, 1).toUpperCase())),
+    h('div', { class: 'si' }, h('b', null, s.title), h('span', null, (s.artist || '—') + ' · ' + c.version),
+      h('div', { class: 'kb' }, h('em', null, c.keys + 'K'), h('em', { class: 'lvs' }, lvTxt(c)), bs ? h('u', null, fmtScore(bs)) : null)),
+    isUser && on ? h('button', { class: 'del' + (SEL.delArm === s.gid ? ' arm' : ''), title: '곡 세트 삭제', onclick: e => { e.stopPropagation(); deleteGroup(s); } }, SEL.delArm === s.gid ? '삭제?' : '✕') : null);
+}
+function mkGrpRow(s, i) {
+  const on = i === SEL.gi, isUser = !!(s.pid && !s.builtin), ks = groupKeys(s);
+  const best = s.charts.reduce((m, c) => Math.max(m, (BEST[c.id] || {}).score || 0), 0);
+  return h('div', { class: 'song' + (on ? ' on' : ''), 'data-gid': s.gid, style: { '--sh': Math.round(themeOf(s).h) }, onclick: () => { if (i === SEL.gi) return startSelected(); SEL.gi = i; SEL.ci = 0; SEL.delArm = ''; selectLight(); } },
+    h('div', { class: 'jk', 'data-jg': s.gid }, h('span', null, s.title.slice(0, 1).toUpperCase())),
+    h('div', { class: 'si' }, h('b', null, s.title), h('span', null, s.artist || '—'),
+      h('div', { class: 'kb' }, ks.map(k => h('em', null, k + 'K')), best ? h('u', null, fmtScore(best)) : null)),
+    isUser ? h('button', { class: 'del' + (SEL.delArm === s.gid ? ' arm' : ''), title: '삭제', onclick: e => { e.stopPropagation(); deleteGroup(s); } }, SEL.delArm === s.gid ? '삭제?' : '✕') : null);
+}
+
+function selectTail(root, g, ch, light) {
+  root.classList.toggle('pv', PV.playing);
+  root.classList.toggle('hasbg', !!(g && IMG.get(g.gid)));
+  if (g && IMG.get(g.gid)) root.style.setProperty('--bgimg', 'url("' + IMG.get(g.gid) + '")');
+  if (light) { const u = IMG.get(g.gid); if (u) jgEls(root, g.gid).forEach(e => paintImg(e, u)); onListScroll(); }   // 키를 꾹 누르는 중에는 현재 곡만 바로 칠하고 나머지는 멈춘 뒤 한 번에
+  else applyImages();
+  if (ch && !getLen(ch)) { const cid = ch.id; (ch.dur ? ch.dur() : ch.load().then(b => b.duration)).then(dur => { setLen(ch, dur); const cur = curChart(); const el = $('.glen'); if (el && cur && cur.id === cid) el.textContent = '♪ ' + fmtLen(dur); }).catch(() => {}); }
+  previewFor(g);
+}
+/* 방향키·클릭으로 선택만 바뀔 때: 목록 전체를 다시 만들지 않고 바뀐 두 줄과 상세 패널만 갱신 (키를 꾹 누를 때 랙 방지). 프레임당 한 번으로 묶음 */
+let _selRaf = 0, _thT = 0;
+function selectLight() {
+  if (_selRaf) return;
+  _selRaf = requestAnimationFrame(() => {
+    _selRaf = 0;
+    const root = $('#select'), list = $('.song-list', root), det0 = $('.detail-pane', root);
+    if (!isShown('#select') || !list || !det0 || list._mode !== (S.sortBy === 'level' ? 'lv' : 'grp')) return renderSelect();
+    const g = curGroup(), ch = curChart(); if (!g || !ch) return renderSelect();
+    const idx = list._mode === 'lv' ? list._rows.findIndex(r => r.c === ch) : SEL.gi;
+    if (idx < 0 || !list.children[idx] || !list.children[idx].classList.contains('song')) return renderSelect();
+    const swap = i => { const old = list.children[i]; if (!old || !old.classList.contains('song')) return null; const el = list._mode === 'lv' ? mkLvRow(list._rows[i]) : mkGrpRow(SEL.groups[i], i); old.replaceWith(el); return el; };
+    const prev = list.querySelector('.song.on'), pi = prev ? [...list.children].indexOf(prev) : -1;
+    if (pi >= 0 && pi !== idx) swap(pi);
+    const el = swap(idx);
+    if (el) el.scrollIntoView({ block: 'nearest' });
+    clearTimeout(_thT); _thT = setTimeout(() => { const cg = curGroup(); if (cg && isShown('#select')) setTheme(themeOf(cg)); }, 90);   // 테마색은 키를 멈춘 뒤 한 번만 (전체 스타일 재계산이 무거움)
+    det0.replaceWith(buildDetail());
+    selectTail(root, g, ch, true);
+  });
+}
+
 function renderSelect() {
   const root = $('#select'), keep = $('.song-list', root) ? $('.song-list', root).scrollTop : 0, keepX = $('.sortbar', root) ? $('.sortbar', root).scrollLeft : undefined;
   root.innerHTML = '';
@@ -122,60 +196,21 @@ function renderSelect() {
     window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
   });
   const list = h('div', { class: 'song-list' });
-  if (S.sortBy === 'level') {
-    levelRows().forEach(r => {
-      const s = r.g, c = r.c, on = c === ch, isUser = !!(s.pid && !s.builtin), bs = (BEST[c.id] || {}).score || 0;
-      list.append(h('div', { class: 'song lvrow' + (on ? ' on' : ''), 'data-gid': s.gid, style: { '--sh': Math.round(themeOf(s).h) }, onclick: () => { if (on) return startSelected(); selectRow(r); renderSelect(); } },
-        h('div', { class: 'jk', 'data-jg': s.gid }, h('span', null, s.title.slice(0, 1).toUpperCase())),
-        h('div', { class: 'si' }, h('b', null, s.title), h('span', null, (s.artist || '—') + ' · ' + c.version),
-          h('div', { class: 'kb' }, h('em', null, c.keys + 'K'), h('em', { class: 'lvs' }, lvTxt(c)), bs ? h('u', null, fmtScore(bs)) : null)),
-        isUser && on ? h('button', { class: 'del' + (SEL.delArm === s.gid ? ' arm' : ''), title: '곡 세트 삭제', onclick: e => { e.stopPropagation(); deleteGroup(s); } }, SEL.delArm === s.gid ? '삭제?' : '✕') : null));
-    });
-  } else SEL.groups.forEach((s, i) => {
-    const on = i === SEL.gi, isUser = !!(s.pid && !s.builtin);
-    const ks = groupKeys(s);
-    const best = s.charts.reduce((m, c) => Math.max(m, (BEST[c.id] || {}).score || 0), 0);
-    list.append(h('div', { class: 'song' + (on ? ' on' : ''), 'data-gid': s.gid, style: { '--sh': Math.round(themeOf(s).h) }, onclick: () => { if (on) return startSelected(); SEL.gi = i; SEL.ci = 0; SEL.delArm = ''; renderSelect(); } },
-      h('div', { class: 'jk', 'data-jg': s.gid }, h('span', null, s.title.slice(0, 1).toUpperCase())),
-      h('div', { class: 'si' }, h('b', null, s.title), h('span', null, s.artist || '—'),
-        h('div', { class: 'kb' }, ks.map(k => h('em', null, k + 'K')), best ? h('u', null, fmtScore(best)) : null)),
-      isUser ? h('button', { class: 'del' + (SEL.delArm === s.gid ? ' arm' : ''), title: '삭제', onclick: e => { e.stopPropagation(); deleteGroup(s); } }, SEL.delArm === s.gid ? '삭제?' : '✕') : null));
-  });
+  if (S.sortBy === 'level') { const rows = levelRows(); list._rows = rows; list._mode = 'lv'; rows.forEach(r => list.append(mkLvRow(r))); }
+  else { list._mode = 'grp'; SEL.groups.forEach((s, i) => list.append(mkGrpRow(s, i))); }
   if (!SEL.groups.length) list.append(h('div', { class: 'empty' }, '곡이 없어요'));
   const imp = h('div', { class: 'song add', onclick: () => $('#file').click() }, h('div', { class: 'jk plus' }, h('span', null, '＋')), h('div', { class: 'si' }, h('b', null, '내 .osz 불러오기'), h('span', null, '파일은 이 기기에서만 사용돼요')));
   list.append(imp);
 
   /* 상세 */
-  const det = h('div', { class: 'detail-pane' });
-  if (g && ch) {
-    const ks = groupKeys(g), ds = diffsOf(g, SEL.K), b = BEST[ch.id];
-    det.append(
-      h('div', { class: 'jacket', 'data-jg': g.gid }, h('span', null, g.title.slice(0, 1).toUpperCase()), h('i', { class: 'bpm' }, g.bpm ? 'BPM ' + Math.round(g.bpm) : ''), h('div', { class: 'eq' }, h('s'), h('s'), h('s'), h('s'))),
-      h('div', { class: 'meta' }, h('h1', null, g.title), h('p', null, g.artist || '—'), h('p', { class: 'glen' }, getLen(ch) ? '♪ ' + fmtLen(getLen(ch)) : '')),
-      h('div', { class: 'ktabs2' }, ks.map(k => h('button', { class: 'kt' + (k === SEL.K ? ' on' : ''), onclick: () => { SEL.K = k; SEL.ci = 0; renderSelect(); } }, k + 'K'))),
-      h('div', { class: 'diffs' }, ds.map((d, i) => h('button', { class: 'df' + (i === SEL.ci ? ' on' : ''), onclick: () => { SEL.ci = i; renderSelect(); } }, h('small', null, d.version), h('b', null, lvTxt(d)), h('i', null, (d.notes ? d.notes.length : d.noteCount || 0) + ' notes')))),
-      h('div', { class: 'best' + (b ? '' : ' none') },
-        b ? [h('div', { class: 'bg', style: { color: GRADE_COL[b.grade] } }, b.grade), h('div', { class: 'bs' }, h('b', null, fmtScore(b.score)), h('span', null, fmtRate(b.rate) + ' · MAX COMBO ' + b.combo + (b.perfect ? ' · PERFECT' : b.full ? ' · FULL COMBO' : '')))]
-          : h('span', null, '아직 기록이 없어요')),
-      h('div', { class: 'quick' },
-        h('button', { class: 'qc', onclick: () => openGP('play', 'option', 'select') }, h('small', null, 'SPEED'), h('b', null, S.speed.toFixed(1))),
-        h('button', { class: 'qc', onclick: () => openGP('play', 'option', 'select') }, h('small', null, 'RANDOM'), h('b', null, NAME_RANDOM[S.random])),
-        h('button', { class: 'qc', onclick: () => openGP('play', 'option', 'select') }, h('small', null, 'FADER'), h('b', null, NAME_FADER[S.fader])),
-        h('button', { class: 'qc', onclick: () => openGP('play', 'sync', 'select') }, h('small', null, 'SYNC'), h('b', null, (S.offset > 0 ? '+' : '') + S.offset))),
-      h('button', { class: 'start', onclick: startSelected }, 'START', h('small', null, 'Enter')));
-  } else det.append(h('div', { class: 'empty' }, '곡을 불러와 주세요'));
+  const det = buildDetail();
 
   const foot = h('footer', { class: 'sel-foot' }, h('span', null, '↑↓ 곡'), h('span', null, '←→ 난이도'), h('span', null, 'Tab 키 모드'), h('span', null, 'Enter 시작'), h('span', null, 'F1~F7 설정'), h('em', null, '플레이 ' + STATS.plays + '회'));
   root.append(top, h('main', { class: 'sel-main' }, h('div', { class: 'list-wrap' }, sortBar, list), det), foot);
   const nl = $('.song-list', root); nl.scrollTop = keep; nl.addEventListener('scroll', onListScroll, { passive: true });
   const on = $('.song.on', nl); if (on) on.scrollIntoView({ block: 'nearest' });
   { const sb = $('.sortbar', root); if (sb) { if (keepX !== undefined) sb.scrollLeft = keepX; else { const kb = [...sb.querySelectorAll('.sb.on')].pop(); if (kb) sb.scrollLeft = Math.max(0, kb.offsetLeft - sb.clientWidth / 2 + kb.offsetWidth / 2); } } }
-  root.classList.toggle('pv', PV.playing);
-  root.classList.toggle('hasbg', !!(g && IMG.get(g.gid)));
-  if (g && IMG.get(g.gid)) root.style.setProperty('--bgimg', 'url("' + IMG.get(g.gid) + '")');
-  applyImages();
-  if (ch && !getLen(ch)) { const cid = ch.id; (ch.dur ? ch.dur() : ch.load().then(b => b.duration)).then(dur => { setLen(ch, dur); const cur = curChart(); const el = $('.glen'); if (el && cur && cur.id === cid) el.textContent = '♪ ' + fmtLen(dur); }).catch(() => {}); }
-  previewFor(g);
+  selectTail(root, g, ch);
 }
 
 function startSelected() { const ch = curChart(); if (ch) startSong(ch); }
@@ -194,12 +229,12 @@ window.addEventListener('keydown', e => {
   if (fi >= 0) { e.preventDefault(); if (!MAINS[fi].off) openGP(MAINS[fi].id, null, 'select'); return; }
   const n = SEL.groups.length; if (!n) return;
   if (S.sortBy === 'level' && (e.code === 'ArrowDown' || e.code === 'ArrowUp')) {
-    e.preventDefault(); const rows = levelRows(); if (!rows.length) return; const cc = curChart(), i = rows.findIndex(r => r.c === cc), m = rows.length;
-    selectRow(rows[((i < 0 ? 0 : i) + (e.code === 'ArrowDown' ? 1 : -1) + m) % m]); renderSelect(); return;
+    e.preventDefault(); const lst = $('#select .song-list'), rows = (lst && lst._mode === 'lv' && lst._rows) || levelRows(); if (!rows.length) return; const cc = curChart(), i = rows.findIndex(r => r.c === cc), m = rows.length;
+    selectRow(rows[((i < 0 ? 0 : i) + (e.code === 'ArrowDown' ? 1 : -1) + m) % m]); selectLight(); return;
   }
-  if (e.code === 'ArrowDown') { e.preventDefault(); SEL.gi = (SEL.gi + 1) % n; SEL.ci = 0; renderSelect(); }
-  else if (e.code === 'ArrowUp') { e.preventDefault(); SEL.gi = (SEL.gi - 1 + n) % n; SEL.ci = 0; renderSelect(); }
-  else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') { e.preventDefault(); const ds = diffsOf(curGroup(), SEL.K); SEL.ci = clamp(SEL.ci + (e.code === 'ArrowRight' ? 1 : -1), 0, ds.length - 1); renderSelect(); }
+  if (e.code === 'ArrowDown') { e.preventDefault(); SEL.gi = (SEL.gi + 1) % n; SEL.ci = 0; selectLight(); }
+  else if (e.code === 'ArrowUp') { e.preventDefault(); SEL.gi = (SEL.gi - 1 + n) % n; SEL.ci = 0; selectLight(); }
+  else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') { e.preventDefault(); const ds = diffsOf(curGroup(), SEL.K); SEL.ci = clamp(SEL.ci + (e.code === 'ArrowRight' ? 1 : -1), 0, ds.length - 1); selectLight(); }
   else if (e.code === 'Tab') { e.preventDefault(); const ks = groupKeys(curGroup()); SEL.K = ks[(ks.indexOf(SEL.K) + 1) % ks.length]; SEL.ci = 0; renderSelect(); }
   else if (e.code === 'Enter') { e.preventDefault(); startSelected(); }
   else if (e.code === 'Escape') { e.preventDefault(); showHome(); }

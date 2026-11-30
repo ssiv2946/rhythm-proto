@@ -313,9 +313,9 @@ function pauseGame() {
 }
 function resumeGame() {
   const g = G; if (!g || !g.paused || !isShown('#ovPause')) return;
-  show('#ovPause', false); g.count = 3;
+  show('#ovPause', false); g.count = 3; g.cntT = performance.now();
   const tick = () => {
-    if (G !== g) return; g.count--;
+    if (G !== g) return; g.count--; g.cntT = performance.now();
     if (g.count <= 0) { g.count = 0; AC.resume().then(() => { if (G === g) g.paused = false; }).catch(() => { if (G === g) g.paused = false; }); }
     else setTimeout(tick, 650);
   };
@@ -488,7 +488,12 @@ function drawPlayfield(c, W, H, g, t, opt) {
   drawIndicators(c, W, H, g, L0, now);
   if (!opt.preview) {
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    if (g.count) { c.fillStyle = '#fff'; c.font = '900 ' + Math.round(clamp(u * 18, 70, 150)) + 'px ' + FF; c.fillText(g.count, W / 2, H * 0.45); }
+    if (g.count) {   // 일시정지 해제 카운트다운: 화면 크기에 비례해 크게, 숫자가 바뀔 때마다 살짝 커졌다 줄어드는 효과
+      const fs = Math.round(clamp(Math.min(W, H) * 0.34, 140, 380)), k = g.cntT ? clamp((now - g.cntT) / 260, 0, 1) : 1, sc = 1 + 0.35 * (1 - k) * (1 - k);
+      c.save(); c.translate(W / 2, H * 0.44); c.scale(sc, sc); c.globalAlpha = 0.55 + 0.45 * k;
+      c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(0, 0, fs * 0.72, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#fff'; c.font = '900 ' + fs + 'px ' + FF; c.fillText(g.count, 0, fs * 0.04); c.restore();
+    }
     else if (t < -300) { c.fillStyle = 'rgba(255,255,255,0.8)'; c.font = '800 ' + Math.round(clamp(u * 5, 26, 52)) + 'px ' + FF; c.fillText('READY', W / 2, H * 0.42); }
     if (now - g.speedPop < 1100) { c.globalAlpha = clamp(1 - (now - g.speedPop - 700) / 400, 0, 1); c.fillStyle = '#fff'; c.font = '800 ' + Math.round(clamp(u * 4, 20, 36)) + 'px ' + FF; c.fillText('SPEED ' + S.speed.toFixed(1), W / 2, H * 0.14); c.globalAlpha = 1; }
   }
