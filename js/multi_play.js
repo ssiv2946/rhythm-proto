@@ -180,7 +180,7 @@ function mpOppWanted() { return S.mpOpp === 'on' || (S.mpOpp === 'auto' && inner
    자동: 순위표는 왼쪽 공간, 상대 패널은 반대쪽. 한쪽만 넓으면 그쪽에 순위표 아래로 이어 붙임. 둘 다 좁으면 null → 작은 패널(기존 방식) */
 function mpPlace() {
   const cr = MP.curRound, n = cr ? Math.max(1, cr.parts.length - 1) : 1, K = (G && G.K) || 4, L = calcLayout(Wd, Hd, K), gap = 10;
-  const E = 8, free = { left: L.left - E - gap, right: Wd - (L.left + L.pw) - gap - E };      // 패널은 화면 좌우 끝에 붙이고, 내 레인판과 gap 만큼은 비워 둠
+  const E = 8, EO = Math.round(clamp(Math.min(Wd, Hd * 1.6) * 0.022, 14, 30)), free = { left: L.left - E - gap, right: Wd - (L.left + L.pw) - gap - E };   // EO: 상대 패널만 화면 모서리에서 띄우는 여백      // 패널은 화면 좌우 끝에 붙이고, 내 레인판과 gap 만큼은 비워 둠
   const pb = $('#pauseBtn'), pr = pb && pb.offsetParent !== null ? pb.getBoundingClientRect() : null, tops = { left: 48, right: pr && pr.bottom > 60 ? Math.round(pr.bottom + 8) : 72 };   // 오른쪽은 점수·일시정지 버튼 아래부터
   const ok = sd => free[sd] >= 120, oth = sd => sd === 'left' ? 'right' : 'left', zoom = (S.mpRankScale || 100) / 100;
   const pick = (v, d) => { let sd = v === 'left' || v === 'right' ? v : d; if (!ok(sd)) sd = ok(oth(sd)) ? oth(sd) : null; return sd; };
@@ -191,15 +191,15 @@ function mpPlace() {
   if (hs) { const w = Math.min(250 * zoom, free[hs]) / zoom; place.hud = { side: hs, w, top: tops[hs], x: hs === 'right' ? Wd - E - w * zoom : E, h: hudH }; }
   if (os && S.mpOppNotes && Hd >= 340) {
     const fit = (w, top) => {
-      const areaH = Hd - top - 14, maxW = 250 * (S.mpOppScale || 100) / 100;
+      const areaH = Hd - top - EO, maxW = 250 * (S.mpOppScale || 100) / 100;
       const mk = cols => { const rows = Math.ceil(n / cols), cw = Math.floor(Math.min(maxW, (w - gap * (cols - 1)) / cols)), ch = Math.floor(Math.min(640, (areaH - gap * (rows - 1)) / rows)); return { cols, cw, ch, gap, top, cvW: cw - 16, cvH: ch - 92, bw: cols * cw + gap * (cols - 1) }; };
       let r = mk(1);                                       // 넓은 세로 패널을 먼저, 높이가 모자랄 때만 2열
       if (n > 1 && r.cvH < 130 && w >= 2 * 150 + gap) { const r2 = mk(2); if (r2.cvH > r.cvH) r = r2; }
       return r.cw >= 110 && r.cvH >= 80 ? r : null;
     };
     const stacked = place.hud && place.hud.side === os, base = tops[os] + (os === 'left' ? 4 : 0);
-    let f = fit(free[os], base + (stacked ? place.hud.h + 8 : 0)), x = null;
-    if (f) x = os === 'right' ? Wd - E - f.bw : E;
+    let f = fit(free[os] - (EO - E), base + (stacked ? place.hud.h + 8 : EO - 4)), x = null;
+    if (f) x = os === 'right' ? Wd - EO - f.bw : EO;
     else if (stacked) {      // 순위표 아래에 안 들어가면 순위표 옆(레인판 쪽)으로 나란히
       const hw = place.hud.w * zoom + gap; f = fit(free[os] - hw, base);
       if (f) x = os === 'right' ? Wd - E - hw - f.bw : E + hw;
@@ -250,10 +250,11 @@ function mpOppIngest() {
   for (const uid in MP.opp) {
     const o = MP.opp[uid], l = MP.live[uid]; if (!l || l.rd !== cr.n) continue;
     if (l.lb && l.lb !== o.label) { o.label = l.lb; mpOppResolve(o, cr); }
+    if (l.ts) { const lat = clamp(mpNow() - l.ts, 0, 3000); o.lat = o.lat === undefined ? lat : Math.max(lat, o.lat * 0.97 + lat * 0.03); }   // 상대 데이터가 도착하는 데 걸리는 시간(느린 쪽 위주)
     o.rn = l.rn || 'none'; o.cb = l.cb || 0;
     // 상대 곡 진행 위치(sp)를 받은 시각만큼 보정해 '지금 상대의 시간'을 알아내고, 내 시간과의 차이를 기억해 패널을 상대 기준으로 그림
     if (l.sp !== undefined && l.ts && G && G.mp) { const d = l.sp + (mpNow() - l.ts) - nowT(); if (Math.abs(d) < 2500) o.d = o.d === undefined ? d : o.d * 0.7 + d * 0.3; }
-    if (l.ev) l.ev.split(',').forEach(tok => { const p = tok.split('.'); if (p.length === 3) o.ev[parseInt(p[0], 36) + '.' + p[1]] = parseInt(p[2], 36); });
+    if (l.ev) { const tn = performance.now(); (o.evT = o.evT || {}); l.ev.split(',').forEach(tok => { const p = tok.split('.'); if (p.length === 3) { const k = parseInt(p[0], 36) + '.' + p[1], v = parseInt(p[2], 36); if (o.ev[k] !== v) { o.ev[k] = v; o.evT[k] = tn; } } }); }
   }
 }
 function mpOppTexts(rows) {
@@ -265,7 +266,7 @@ function mpOppTexts(rows) {
 function mpOppLoop() {
   if (!MP.oppRun) return; MP.oppRaf = requestAnimationFrame(mpOppLoop);
   const now = performance.now(); if (now - MP.oppT < 33 || !G || !G.mp || G.paused || !S.mpOppNotes) return; MP.oppT = now;
-  const base = nowT() - (rtcAllOpen() ? MP_OPP_DELAY_P2P : MP_OPP_DELAY);
+  const base = nowT();   // 내 패널과 같은 시점(지연 없이). 판정은 도착하는 즉시 표시
   for (const uid in MP.opp) mpOppDraw(MP.opp[uid], base + (MP.opp[uid].d || 0));
 }
 function mpOppDraw(o, t) {
@@ -276,20 +277,23 @@ function mpOppDraw(o, t) {
   const K = o.K, lw = W / K, jy = H * 0.84, win = Math.max(700, Math.min(2200, typeof approachMs === 'function' ? approachMs() : 1100)), pm = jy / win, nh = Math.max(4, lw * 0.28), mir = o.rn === 'mirror';
   for (let k = 0; k < K; k++) { if (k % 2) { c.fillStyle = 'rgba(255,255,255,.035)'; c.fillRect(k * lw, 0, lw, H); } }
   c.strokeStyle = 'rgba(255,255,255,.08)'; c.lineWidth = 1; for (let k = 1; k < K; k++) { c.beginPath(); c.moveTo(k * lw, 0); c.lineTo(k * lw, H); c.stroke(); }
-  const arr = o.notes; while (o.i0 < arr.length && (arr[o.i0].end || arr[o.i0].t) < t - 300) o.i0++;
+  const grace = clamp((o.lat || 200) + 450, 650, 2200), pnow = performance.now();   // 판정선을 지난 뒤에도 상대 판정이 늦게 도착할 수 있어서 그만큼은 노트를 남겨 둠
+  const arr = o.notes; while (o.i0 < arr.length && (arr[o.i0].end || arr[o.i0].t) < t - grace) o.i0++;
   const flashes = [];
   for (let i = o.i0; i < arr.length; i++) {
     const n = arr[i]; if (n.t > t + win + 60) break;
     const L = mir ? K - 1 - n.lane : n.lane, x = L * lw, y = jy - (n.t - t) * pm;
-    let pc = o.ev[Math.round(n.t) + '.' + L]; if (pc !== undefined && t < n.t - 12) pc = undefined;   // 판정 정보가 먼저 와도 노트가 판정선에 닿기 전엔 평범한 노트로 계속 내려오게
+    const ek = Math.round(n.t) + '.' + L; let pc = o.ev[ek]; if (pc !== undefined && t < n.t - 12) pc = undefined;   // 판정 정보가 먼저 와도 노트가 판정선에 닿기 전엔 평범한 노트로 계속 내려오게
     if (pc === undefined) {
+      const late = t > n.t + 12;     // 판정선을 지났는데 아직 상대 판정이 안 온 노트는 흐리게 (곧 도착하면 그 자리에서 판정 표시)
+      if (late) c.globalAlpha = Math.max(0.12, 0.5 * (1 - (t - n.t) / grace));
       if (n.end) { const y2 = jy - (n.end - t) * pm; c.fillStyle = 'rgba(110,170,255,.45)'; c.fillRect(x + lw * .28, y2, lw * .44, y - y2); }
-      c.fillStyle = L % 2 ? '#6ab7ff' : '#ffffff'; c.fillRect(x + 1.5, y - nh, lw - 3, nh);
+      c.fillStyle = L % 2 ? '#6ab7ff' : '#ffffff'; c.fillRect(x + 1.5, y - nh, lw - 3, nh); c.globalAlpha = 1;
     } else if (pc === 0) { c.fillStyle = 'rgba(255,70,90,.4)'; c.fillRect(x + 1.5, y - nh, lw - 3, nh); }
     else {
       const col = judgeColor({ pct: pc * 10, brk: false });
       if (n.end && t < n.end) { const y2 = jy - (n.end - t) * pm; c.fillStyle = col; c.globalAlpha = .55; c.fillRect(x + lw * .28, Math.max(0, y2), lw * .44, jy - Math.max(0, y2)); c.globalAlpha = 1; flashes.push([x, col, .5]); }
-      const age = t - n.t; if (age >= 0 && age < 280) { c.globalAlpha = 1 - age / 280; c.fillStyle = col; c.fillRect(x + 1, jy - nh * 2.2 - age * 0.04, lw - 2, nh * 2.2); c.globalAlpha = 1; flashes.push([x, col, 1 - age / 280]); }
+      const age = Math.min(t - n.t, pnow - ((o.evT && o.evT[ek]) || 0)); if (age >= 0 && age < 280) { c.globalAlpha = 1 - age / 280; c.fillStyle = col; c.fillRect(x + 1, jy - nh * 2.2 - age * 0.04, lw - 2, nh * 2.2); c.globalAlpha = 1; flashes.push([x, col, 1 - age / 280]); }
     }
   }
   flashes.forEach(([x, col, a]) => { const g = c.createLinearGradient(0, jy - H * .38, 0, jy); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, col); c.globalAlpha = .38 * a; c.fillStyle = g; c.fillRect(x, jy - H * .38, lw, H * .38); c.globalAlpha = 1; });

@@ -1,7 +1,7 @@
 'use strict';
 /* ===== 게임 엔진: 판정(프레임 기준) / 입력 / 그리기 ===== */
-const cv = $('#cv'), c2 = cv.getContext('2d');
-let autoK = 1, slowN = 0, G = null, Wd = 0, Hd = 0, dpr = 1, lastFrame = 0, fpsT = 0, fpsN = 0, fpsShow = 0, fpsMax = 0, fpsWorst = 0;
+const cv = $('#cv'), c2 = cv.getContext('2d', { alpha: false });   // 배경을 항상 직접 칠하므로 투명 합성이 필요 없음 → 합성 부담↓
+let autoK = 1, slowN = 0, G = null, Wd = 0, Hd = 0, dpr = 1, lastFrame = 0, fpsT = 0, fpsN = 0, fpsShow = 0, fpsMax = 0, fpsWorst = 0, hzShow = 0, dtI = 0; const dts = [];
 
 function resize() {
   const cap = (typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches) ? 2 : 2.5;   // 폰·태블릿은 DPR 3 이상이어도 2까지만 (그려야 할 픽셀·메모리 절약)
@@ -136,9 +136,10 @@ function finish() {
 /* ---------- 판정 처리 ---------- */
 /* 곡 시계: AudioContext.currentTime은 기기에 따라 3~20ms 단위로 '계단식'으로만 갱신돼서, 그대로 쓰면 프레임은 60인데 노트는 뚝뚝 끊겨 내려옴.
    → 프레임마다 performance.now()(부드러움)로 시간을 진행시키고, 오디오 시계와의 차이만 천천히 따라가며 보정(평균은 그대로라 판정 보정값은 유지). */
-let clkD = NaN;
+let clkD = NaN, frameTs = 0, inFrame = false;
 function clkSync() { const d = AC.currentTime * 1000 - performance.now(); if (!(Math.abs(d - clkD) < 120)) clkD = d; else clkD += (d - clkD) * 0.03; }
-const nowT = () => ((clkD === clkD ? performance.now() + clkD : AC.currentTime * 1000) - G.t0 * 1000) - S.offset;
+/* 프레임 안에서는 rAF가 알려주는 화면 갱신 시각(ts)으로 시간을 정함: 콜백이 늦게 실행돼도 노트 간격이 화면 주사율에 정확히 맞게 이동 (입력 처리 등 프레임 밖에서는 지금 시각) */
+const nowT = () => ((clkD === clkD ? (inFrame ? frameTs : performance.now()) + clkD : AC.currentTime * 1000) - G.t0 * 1000) - S.offset;
 function judgeApply(j, tail, dt) {
   const g = G, now = performance.now();
   g.counts[bucketIdx(j)]++; g.sumPct += j.pct; g.done++;
@@ -245,19 +246,22 @@ function update(t) {
 function loop(ts) {
   const g = G; if (!g) return;
   if (S.fpsLimit > 0 && ts - lastFrame < 1000 / S.fpsLimit - 1.5) { requestAnimationFrame(loop); return; }
-  { const dt = lastFrame ? ts - lastFrame : 0; if (dt > fpsMax && dt < 1000) fpsMax = dt; } lastFrame = ts; fpsN++;
+  { const dt = lastFrame ? ts - lastFrame : 0; if (dt > fpsMax && dt < 1000) fpsMax = dt; if (dt > 3 && dt < 40) { dts[dtI++ % 48] = dt; } } lastFrame = ts; fpsN++;
   if (!g.paused) clkSync(); else clkD = NaN;
+  frameTs = ts; inFrame = true;
   if (g.mp) mpPush(g, ts);
   if (ts - fpsT >= 500) {
     fpsShow = Math.round(fpsN * 1000 / (ts - fpsT)); fpsWorst = Math.round(fpsMax); fpsMax = 0; fpsN = 0; fpsT = ts;
+    { const a = dts.slice(0, Math.min(dtI, 48)).sort((x, y) => x - y); if (a.length > 12) hzShow = Math.round(1000 / a[a.length >> 1]); }   // 화면 주사율 추정(프레임 간격의 중앙값)
     /* 자동 해상도: 플레이 중 프레임이 계속 낮으면(약 2초) 렌더 해상도를 15%씩 낮춰 부드럽게 (곡이 바뀌어도 유지) */
-    if (!g.paused && !g.count && document.visibilityState === 'visible' && fpsShow < 45 && autoK > 0.55) { if (++slowN >= 4) { slowN = 0; autoK *= 0.85; resize(); } }
+    if (!g.paused && !g.count && document.visibilityState === 'visible' && fpsShow < (hzShow > 75 ? hzShow * 0.62 : 45) && autoK > 0.55) { if (++slowN >= 4) { slowN = 0; autoK *= 0.85; resize(); } }
     else slowN = 0;
   }
   const t = g.paused ? g.pauseT : nowT();
   if (!g.paused && !g.ended) update(t);
   if (G) { c2.setTransform(dpr, 0, 0, dpr, 0, 0); drawPlayfield(c2, Wd, Hd, G, t, {}); if (DBG && G.dbg) { c2.fillStyle = '#fff'; c2.font = '600 12px monospace'; c2.textAlign = 'left'; c2.textBaseline = 'top'; G.dbg.forEach((t, i) => c2.fillText(t, 10, 90 + i * 15)); }
-  if (G && S.showFps) { c2.fillStyle = '#7dff9b'; c2.font = '700 13px ' + FF; c2.textAlign = 'left'; c2.textBaseline = 'bottom'; c2.fillText(fpsShow + ' FPS · 최대 ' + fpsWorst + 'ms', 10, Hd - 8); } }
+  if (G && S.showFps) { c2.fillStyle = '#7dff9b'; c2.font = '700 13px ' + FF; c2.textAlign = 'left'; c2.textBaseline = 'bottom'; c2.fillText(fpsShow + ' FPS · 최대 ' + fpsWorst + 'ms' + (hzShow ? ' · 화면 ' + hzShow + 'Hz' : ''), 10, Hd - 8); } }
+  inFrame = false;
   if (G && !G.ended) requestAnimationFrame(loop);
 }
 
