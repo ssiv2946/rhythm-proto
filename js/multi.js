@@ -149,7 +149,7 @@ function mpOnLibraryChanged() {
 /* ---------- 행동 ---------- */
 async function mpPickSong(e) {
   MP.pick = false; const cs = mpChartsFor(e.key), c = cs[0]; if (!c) return mpRender();
-  let len = getLen(c); if (!len) { try { len = (await c.load()).duration; setLen(c, len); } catch (er) { len = 0; } }
+  let len = getLen(c); if (!len) { try { len = c.dur ? await c.dur() : (await c.load()).duration; setLen(c, len); } catch (er) { len = 0; } }
   try { await fb().fs.updateDoc(rdoc(MP.code), { song: { key: e.key, title: e.title, artist: e.artist, len: Math.round(len * 10) / 10 }, updatedAt: Date.now() }); } catch (er) { toast('곡을 바꾸지 못했어요'); }
 }
 async function mpGiveHost(p) {

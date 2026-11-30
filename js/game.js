@@ -1,10 +1,11 @@
 'use strict';
 /* ===== 게임 엔진: 판정(프레임 기준) / 입력 / 그리기 ===== */
 const cv = $('#cv'), c2 = cv.getContext('2d');
-let autoK = 1, slowN = 0, G = null, Wd = 0, Hd = 0, dpr = 1, lastFrame = 0, fpsT = 0, fpsN = 0, fpsShow = 0;
+let autoK = 1, slowN = 0, G = null, Wd = 0, Hd = 0, dpr = 1, lastFrame = 0, fpsT = 0, fpsN = 0, fpsShow = 0, fpsMax = 0, fpsWorst = 0;
 
 function resize() {
-  dpr = Math.max(0.75, Math.min(window.devicePixelRatio || 1, 2.5) * (S.renderScale / 100) * autoK);
+  const cap = (typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches) ? 2 : 2.5;   // 폰·태블릿은 DPR 3 이상이어도 2까지만 (그려야 할 픽셀·메모리 절약)
+  dpr = Math.max(0.75, Math.min(window.devicePixelRatio || 1, cap) * (S.renderScale / 100) * autoK);
   Wd = innerWidth; Hd = innerHeight;
   cv.width = Math.max(2, Math.round(Wd * dpr)); cv.height = Math.max(2, Math.round(Hd * dpr));
   cv.style.width = Wd + 'px'; cv.style.height = Hd + 'px';
@@ -99,7 +100,7 @@ async function startSong(chart, opts) {
   if (chart.img) chart.img().then(u => { if (u && G && G.chart === chart) { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { if (G && G.chart === chart) G.bgImg = im; }; im.src = u; } });
   show('#select', false); show('#result', false); show('#game'); resize(); audio();
   const src = AC.createBufferSource(); src.buffer = buf; src.connect(bgmBus);
-  G.t0 = AC.currentTime + (G.mp ? Math.max(0.4, (G.mp.startAt - mpNow()) / 1000) : 1.6); src.start(G.t0); G.src = src;   // 멀티: 서버 시각 기준 같은 순간에 시작
+  clkD = NaN; G.t0 = AC.currentTime + (G.mp ? Math.max(0.4, (G.mp.startAt - mpNow()) / 1000) : 1.6); src.start(G.t0); G.src = src;   // 멀티: 서버 시각 기준 같은 순간에 시작
   if (G.mp && typeof mpGameStarted === 'function') mpGameStarted();
   const g = G; src.onended = () => { if (G === g && !g.paused && !g.ended) finish(); };
   requestAnimationFrame(loop);
@@ -133,7 +134,11 @@ function finish() {
 }
 
 /* ---------- 판정 처리 ---------- */
-const nowT = () => (AC.currentTime - G.t0) * 1000 - S.offset;
+/* 곡 시계: AudioContext.currentTime은 기기에 따라 3~20ms 단위로 '계단식'으로만 갱신돼서, 그대로 쓰면 프레임은 60인데 노트는 뚝뚝 끊겨 내려옴.
+   → 프레임마다 performance.now()(부드러움)로 시간을 진행시키고, 오디오 시계와의 차이만 천천히 따라가며 보정(평균은 그대로라 판정 보정값은 유지). */
+let clkD = NaN;
+function clkSync() { const d = AC.currentTime * 1000 - performance.now(); if (!(Math.abs(d - clkD) < 120)) clkD = d; else clkD += (d - clkD) * 0.03; }
+const nowT = () => ((clkD === clkD ? performance.now() + clkD : AC.currentTime * 1000) - G.t0 * 1000) - S.offset;
 function judgeApply(j, tail, dt) {
   const g = G, now = performance.now();
   g.counts[bucketIdx(j)]++; g.sumPct += j.pct; g.done++;
@@ -240,10 +245,11 @@ function update(t) {
 function loop(ts) {
   const g = G; if (!g) return;
   if (S.fpsLimit > 0 && ts - lastFrame < 1000 / S.fpsLimit - 1.5) { requestAnimationFrame(loop); return; }
-  lastFrame = ts; fpsN++;
+  { const dt = lastFrame ? ts - lastFrame : 0; if (dt > fpsMax && dt < 1000) fpsMax = dt; } lastFrame = ts; fpsN++;
+  if (!g.paused) clkSync(); else clkD = NaN;
   if (g.mp) mpPush(g, ts);
   if (ts - fpsT >= 500) {
-    fpsShow = Math.round(fpsN * 1000 / (ts - fpsT)); fpsN = 0; fpsT = ts;
+    fpsShow = Math.round(fpsN * 1000 / (ts - fpsT)); fpsWorst = Math.round(fpsMax); fpsMax = 0; fpsN = 0; fpsT = ts;
     /* 자동 해상도: 플레이 중 프레임이 계속 낮으면(약 2초) 렌더 해상도를 15%씩 낮춰 부드럽게 (곡이 바뀌어도 유지) */
     if (!g.paused && !g.count && document.visibilityState === 'visible' && fpsShow < 45 && autoK > 0.55) { if (++slowN >= 4) { slowN = 0; autoK *= 0.85; resize(); } }
     else slowN = 0;
@@ -251,7 +257,7 @@ function loop(ts) {
   const t = g.paused ? g.pauseT : nowT();
   if (!g.paused && !g.ended) update(t);
   if (G) { c2.setTransform(dpr, 0, 0, dpr, 0, 0); drawPlayfield(c2, Wd, Hd, G, t, {}); if (DBG && G.dbg) { c2.fillStyle = '#fff'; c2.font = '600 12px monospace'; c2.textAlign = 'left'; c2.textBaseline = 'top'; G.dbg.forEach((t, i) => c2.fillText(t, 10, 90 + i * 15)); }
-  if (G && S.showFps) { c2.fillStyle = '#7dff9b'; c2.font = '700 13px ' + FF; c2.textAlign = 'left'; c2.textBaseline = 'bottom'; c2.fillText(fpsShow + ' FPS', 10, Hd - 8); } }
+  if (G && S.showFps) { c2.fillStyle = '#7dff9b'; c2.font = '700 13px ' + FF; c2.textAlign = 'left'; c2.textBaseline = 'bottom'; c2.fillText(fpsShow + ' FPS · 최대 ' + fpsWorst + 'ms', 10, Hd - 8); } }
   if (G && !G.ended) requestAnimationFrame(loop);
 }
 

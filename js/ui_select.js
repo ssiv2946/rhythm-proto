@@ -174,7 +174,7 @@ function renderSelect() {
   root.classList.toggle('hasbg', !!(g && IMG.get(g.gid)));
   if (g && IMG.get(g.gid)) root.style.setProperty('--bgimg', 'url("' + IMG.get(g.gid) + '")');
   applyImages();
-  if (ch && !getLen(ch)) { const cid = ch.id; ch.load().then(buf => { setLen(ch, buf.duration); const cur = curChart(); const el = $('.glen'); if (el && cur && cur.id === cid) el.textContent = '♪ ' + fmtLen(buf.duration); }).catch(() => {}); }
+  if (ch && !getLen(ch)) { const cid = ch.id; (ch.dur ? ch.dur() : ch.load().then(b => b.duration)).then(dur => { setLen(ch, dur); const cur = curChart(); const el = $('.glen'); if (el && cur && cur.id === cid) el.textContent = '♪ ' + fmtLen(dur); }).catch(() => {}); }
   previewFor(g);
 }
 

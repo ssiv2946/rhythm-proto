@@ -124,7 +124,7 @@ async function parseFiles(files) {
       for (const e of z.entries) { if (e.name.endsWith('/')) continue; pool.push({ name: e.name.split('/').pop(), size: e.usize, read: () => z.read(e) }); }
     } else pool.push({ name: f.name, size: f.size, read: () => f.arrayBuffer() });
   }
-  const out = [], bufCache = new Map(), imgCache = new Map(), akCache = new Map();
+  const out = [], imgCache = new Map(), akCache = new Map(), durCache = new Map();
   for (const p of pool.filter(p => p.name.toLowerCase().endsWith('.osu'))) {
     const c = parseOsu(new TextDecoder('utf-8').decode(await p.read()));
     if (c.error || !c.notes.length) continue;
@@ -134,7 +134,8 @@ async function parseFiles(files) {
     out.push({
       img: im ? () => { if (!imgCache.has(im)) imgCache.set(im, im.read().then(b => URL.createObjectURL(new Blob([b], { type: /\.png$/i.test(im.name) ? 'image/png' : 'image/jpeg' }))).catch(() => null)); return imgCache.get(im); } : null,
       title: c.title, artist: c.artist, version: c.version, preview: c.preview, ...fileLevel(c), keys: c.keys, notes: c.notes, bpm: c.bpm, level: computeLevel(c.notes),
-      load: () => { if (!bufCache.has(a)) bufCache.set(a, a.read().then(decode)); return bufCache.get(a); },
+      load: () => bufLoad(a, () => a.read().then(decode)),
+      dur: () => { if (!durCache.has(a)) durCache.set(a, (async () => { const b = await a.read(), ext = (a.name.split('.').pop() || '').toLowerCase(), u = URL.createObjectURL(new Blob([b], { type: ext === 'mp3' ? 'audio/mpeg' : ext === 'ogg' ? 'audio/ogg' : ext === 'wav' ? 'audio/wav' : '' })); try { return await metaDuration(u); } finally { URL.revokeObjectURL(u); } })().catch(() => bufLoad(a, () => a.read().then(decode)).then(x => x.duration))); return durCache.get(a); },
       audioKey: () => { if (!akCache.has(a)) akCache.set(a, audioHash(a, c)); return akCache.get(a); }
     });
   }
@@ -274,7 +275,6 @@ async function loadChartSource(root, pre) {
     const sets = await fetchManifest(root + 'manifest.json');
     if (sets === undefined && pre === 'b-') { window.CHART_ERR = true; setTimeout(() => { try { toast('기본 곡 목록을 못 불러왔어요. 네트워크를 확인하고 새로고침해 주세요'); } catch (e) {} }, 1500); }
     if (!sets) return [];
-    const bufCache = new Map();
     const out = [];
     for (const s of sets) {
       const base = root + s.id + '/';
@@ -300,15 +300,11 @@ async function loadChartSource(root, pre) {
           needLv: !(c.level || c.lvTxt),
           notes: null,
           img: bgUrl ? () => Promise.resolve(bgUrl) : null,
-          load: () => {
-            if (!bufCache.has(audioUrl)) {
-              bufCache.set(audioUrl, fetch(audioUrl).then(r => {
-                if (!r.ok) throw new Error('HTTP ' + r.status);
-                return r.arrayBuffer();
-              }).then(decode).catch(e => { bufCache.delete(audioUrl); throw e; }));
-            }
-            return bufCache.get(audioUrl);
-          },
+          load: () => bufLoad(audioUrl, () => fetch(audioUrl).then(r => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.arrayBuffer();
+          }).then(decode)),
+          dur: () => metaDuration(audioUrl).catch(() => bufLoad(audioUrl, () => fetch(audioUrl).then(r => r.arrayBuffer()).then(decode)).then(x => x.duration)),
           loadNotes: async () => {
             if (!item.notes) {
               const r = await fetch(osuUrl);
